@@ -22,7 +22,11 @@ async def serve(config: Config) -> None:
     store = create_offer_store(config.db_path)
     applications = create_application_store(config.applications_path)
     http_client = create_http_client(config.user_agent, config.request_timeout_ms)
-    sync_loop = start_sync(config, store, create_fetch_text(http_client)) if config.sync.enabled else None
+    sync_loop = (
+        start_sync(config, store, create_fetch_text(http_client, config.request_timeout_ms))
+        if config.sync.enabled
+        else None
+    )
     tools = all_tools(create_services(config, store, applications))
     server = create_mcp_server(config.name, config.version, tools, log)
     try:

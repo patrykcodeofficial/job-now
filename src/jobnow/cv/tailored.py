@@ -2,11 +2,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-from pydantic import Field, PositiveInt
+from pydantic import Field
 
 from jobnow.cv.match import skill_key
 from jobnow.cv.profile import Basics, Education, Experience, Language, Profile, Project
-from jobnow.model import Model, Trimmed
+from jobnow.model import Model, Omittable, PositiveSafeInt, Trimmed
 
 CvLanguage = Literal["pl", "en"]
 
@@ -22,20 +22,20 @@ class Item(Model):
 
 
 class ExperienceItem(Item):
-    location: Trimmed | None = Field(
+    location: Omittable[Trimmed] = Field(
         default=None, description=f"The profile location of this job in the CV language. {TRANSLATION_NOTE}"
     )
 
 
 class ProjectItem(Item):
-    description: Trimmed | None = Field(
+    description: Omittable[Trimmed] = Field(
         default=None, description=f"The profile description of this project in the CV language. {TRANSLATION_NOTE}"
     )
 
 
 class EducationText(Model):
     degree: Trimmed
-    field: Trimmed | None = None
+    field: Omittable[Trimmed] = None
 
 
 class LanguageText(Model):
@@ -47,7 +47,7 @@ class TailoredCv(Model):
     """A CV for one offer, written by the AI client. It only selects, orders, rephrases and translates the
     profile; names, companies, dates and the list of schools and languages always come from the profile."""
 
-    offer_id: PositiveInt = Field(description="Offer id from match_jobs / search_jobs")
+    offer_id: PositiveSafeInt = Field(description="Offer id from match_jobs / search_jobs")
     language: CvLanguage = Field(description="The offer's language; every text below must be written in it")
     headline: Trimmed = Field(
         description="Job title under the name, aimed at the offer and true to the profile, "
@@ -64,11 +64,11 @@ class TailoredCv(Model):
         default_factory=list,
         description="The profile projects most relevant to the offer, by id, in the order to print them. May be empty.",
     )
-    education: list[EducationText] | None = Field(
+    education: Omittable[list[EducationText]] = Field(
         default=None,
         description=f"Degree and field of each profile education entry, same order and count. {TRANSLATION_NOTE}",
     )
-    languages: list[LanguageText] | None = Field(
+    languages: Omittable[list[LanguageText]] = Field(
         default=None, description=f"Name and level of each profile language, same order and count. {TRANSLATION_NOTE}"
     )
 

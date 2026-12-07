@@ -1,13 +1,13 @@
-from pydantic import Field, PositiveInt
+from pydantic import Field
 
 from jobnow.applications.application_store import Application
-from jobnow.model import Model
+from jobnow.model import Model, PositiveSafeInt
 
 
 class MarkAppliedParams(Model):
     """Input of mark_applied."""
 
-    offer_id: PositiveInt = Field(description="Offer id from search_jobs, match_jobs or get_job")
+    offer_id: PositiveSafeInt = Field(description="Offer id from search_jobs, match_jobs or get_job")
 
 
 class MarkAppliedResult(Application):

@@ -9,12 +9,12 @@ from jobnow.cv.tailored import TailoredCv
 from jobnow.cv.types import MatchJobsParams, MatchJobsResult, RenderCvResult
 from jobnow.model import Model
 from jobnow.tools.jobs import READ_ONLY
-from jobnow.tools.registry import ToolSpec
+from jobnow.tools.registry import ToolSpec, parse_input
 
 
 def match_jobs_tool(match_jobs: MatchJobs, read_profile: ReadProfile) -> ToolSpec:
     async def run(arguments: dict[str, Any]) -> Model:
-        params = MatchJobsParams.model_validate(arguments)
+        params = parse_input(MatchJobsParams, arguments)
         return match_jobs(read_profile(), params)
 
     return ToolSpec(
@@ -49,7 +49,7 @@ def get_profile_tool(read_profile: ReadProfile) -> ToolSpec:
 
 def render_cv_tool(render_cv: RenderCv, read_profile: ReadProfile) -> ToolSpec:
     async def run(arguments: dict[str, Any]) -> Model:
-        cv = TailoredCv.model_validate(arguments)
+        cv = parse_input(TailoredCv, arguments)
         return await render_cv(read_profile(), cv)
 
     return ToolSpec(

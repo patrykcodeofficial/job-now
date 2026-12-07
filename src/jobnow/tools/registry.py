@@ -5,7 +5,6 @@ from typing import Any
 
 import mcp.types as types
 from mcp.server import Server, ServerRequestContext
-from mcp.shared.exceptions import MCPError
 from pydantic import ValidationError
 
 from jobnow.db.offer_store import to_json
@@ -15,6 +14,23 @@ from jobnow.tools.schema import tool_schema
 from jobnow.util.log import Log
 
 EMPTY_INPUT_SCHEMA: dict[str, Any] = {"type": "object", "properties": {}}
+
+
+def integral_floats_to_int(value: Any) -> Any:
+    """5.0 -> 5, also inside lists and objects. JavaScript has one number type, so the Node version
+    cannot tell 5.0 from 5 and accepts both where an integer is expected."""
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, list):
+        return [integral_floats_to_int(item) for item in value]
+    if isinstance(value, dict):
+        return {key: integral_floats_to_int(item) for key, item in value.items()}
+    return value
+
+
+def parse_input[M: Model](model: type[M], arguments: dict[str, Any]) -> M:
+    """Tool arguments checked as strictly as zod does: no "5" for 5, no "true" or 1 for true."""
+    return model.model_validate(integral_floats_to_int(arguments), strict=True)
 
 
 @dataclass(frozen=True)
@@ -52,7 +68,7 @@ def create_mcp_server(name: str, version: str, specs: Sequence[ToolSpec], log: L
     Success: JSON text for the model + structured content matching the tool's output schema.
     Errors become a tool result with isError and the message, so the model can react (e.g. try
     another id): UserError and invalid arguments as they are, anything else as "<tool> failed: ..."
-    and logged to stderr. An unknown tool name is a protocol error.
+    and logged to stderr. An unknown tool name gets the same error result as in the Node version.
     """
     tools = [to_tool(spec) for spec in specs]
     by_name = {spec.name: spec for spec in specs}
@@ -65,7 +81,7 @@ def create_mcp_server(name: str, version: str, specs: Sequence[ToolSpec], log: L
     async def call_tool(_ctx: ServerRequestContext[Any], params: types.CallToolRequestParams) -> types.CallToolResult:
         spec = by_name.get(params.name)
         if spec is None:
-            raise MCPError(types.INVALID_PARAMS, f"Tool {params.name} not found")
+            return error_result(f"MCP error {types.INVALID_PARAMS}: Tool {params.name} not found")
         try:
             result = await spec.run(params.arguments or {})
         except ValidationError as error:

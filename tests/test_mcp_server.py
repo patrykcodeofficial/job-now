@@ -129,6 +129,46 @@ async def test_invalid_arguments_are_a_readable_tool_error(store: OfferStore, lo
         assert "→ at limit" in text(result)
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"limit": "5"},
+        {"remote": "true"},
+        {"remote": 1},
+        {"seniority": "Junior"},
+        {"keyword": None},
+        {"minSalary": None},
+        {"minSalary": 2**53},
+        {"offset": 2**53},
+        {"limit": 5.5},
+    ],
+)
+async def test_arguments_are_checked_as_strictly_as_in_the_node_version(
+    store: OfferStore, logs: list[str], arguments: dict[str, Any]
+) -> None:
+    async with connect(store, logs) as client:
+        result = await client.call_tool("search_jobs", arguments)
+        assert result.is_error, arguments
+
+
+async def test_whole_floats_are_accepted_as_integers_like_in_javascript(store: OfferStore, logs: list[str]) -> None:
+    async with connect(store, logs) as client:
+        search = await client.call_tool("search_jobs", {"limit": 5.0, "offset": 0.0})
+        job = await client.call_tool("get_job", {"id": 495509.0})
+        assert not search.is_error
+        assert search.structured_content["total"] == 1
+        assert not job.is_error
+
+
+async def test_unknown_tool_gets_the_same_error_result_as_in_the_node_version(
+    store: OfferStore, logs: list[str]
+) -> None:
+    async with connect(store, logs) as client:
+        result = await client.call_tool("no_such_tool", {})
+        assert result.is_error
+        assert text(result) == "MCP error -32602: Tool no_such_tool not found"
+
+
 async def test_unexpected_errors_are_logged_and_reported(store: OfferStore, logs: list[str]) -> None:
     async with connect(store, logs) as client:
         result = await client.call_tool("broken", {})

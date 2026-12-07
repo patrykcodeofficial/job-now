@@ -7,14 +7,14 @@ from jobnow.jobs.get_job import GetJob
 from jobnow.jobs.search import SearchJobs
 from jobnow.jobs.types import GetJobParams, JobDetails, SearchJobsParams, SearchJobsResult
 from jobnow.model import Model
-from jobnow.tools.registry import ToolSpec
+from jobnow.tools.registry import ToolSpec, parse_input
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
 def search_jobs_tool(search_jobs: SearchJobs) -> ToolSpec:
     async def run(arguments: dict[str, Any]) -> Model:
-        return search_jobs(SearchJobsParams.model_validate(arguments))
+        return search_jobs(parse_input(SearchJobsParams, arguments))
 
     return ToolSpec(
         name="search_jobs",
@@ -29,7 +29,7 @@ def search_jobs_tool(search_jobs: SearchJobs) -> ToolSpec:
 
 def get_job_tool(get_job: GetJob) -> ToolSpec:
     async def run(arguments: dict[str, Any]) -> Model:
-        offer_id = GetJobParams.model_validate(arguments).id
+        offer_id = parse_input(GetJobParams, arguments).id
         job = get_job(offer_id)
         if job is None:
             raise NotFoundError(f"Offer {offer_id} not found: it may have expired or not been synced yet.")

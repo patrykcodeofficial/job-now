@@ -166,3 +166,14 @@ def test_uses_json_ld_when_page_data_is_missing() -> None:
 def test_throws_when_neither_page_data_nor_json_ld_is_present() -> None:
     with pytest.raises(ValueError, match="No offer data"):
         parse_offer_page("<html></html>", ALLEGRO_ENTRY, NOW)
+
+
+def test_page_data_with_a_number_sent_as_text_is_not_trusted_like_in_the_node_version() -> None:
+    html = ALLEGRO_HTML.replace('\\"id\\":495509', '\\"id\\":\\"495509\\"')
+    assert parse_offer_page(html, ALLEGRO_ENTRY, NOW).details_source == "json_ld"
+
+
+def test_whole_floats_in_page_data_are_stored_as_whole_numbers_like_in_javascript() -> None:
+    html = ALLEGRO_HTML.replace('\\"max\\":15250', '\\"max\\":15250.0')
+    [salary] = parse_offer_page(html, ALLEGRO_ENTRY, NOW).salaries
+    assert json.dumps(salary.max) == "15250"

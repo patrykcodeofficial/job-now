@@ -28,7 +28,26 @@ def test_rejects_bad_dates_and_ids_shared_between_experience_and_projects() -> N
     data["experience"][0]["start"] = "2024-13"
     data["projects"][0]["id"] = "acme"
 
-    with pytest.raises(UserError, match=r'expected YYYY-MM[\s\S]*duplicate id "acme"'):
+    expected = '✖ expected YYYY-MM\n  → at experience[0].start\n✖ duplicate id "acme"\n  → at projects[0].id'
+    with pytest.raises(UserError) as raised:
+        parse_profile(data)
+    assert expected in str(raised.value)
+
+
+@pytest.mark.parametrize("start", ["2024-03\n", "٢٠٢٤-03"])
+def test_rejects_dates_the_javascript_regex_rejects(start: str) -> None:
+    data = example_profile_data()
+    data["experience"][0]["start"] = start
+
+    with pytest.raises(UserError, match="expected YYYY-MM"):
+        parse_profile(data)
+
+
+def test_rejects_null_for_a_field_that_may_only_be_left_out() -> None:
+    data = example_profile_data()
+    data["basics"]["phone"] = None
+
+    with pytest.raises(UserError, match=r"received null[\s\S]*at basics\.phone"):
         parse_profile(data)
 
 

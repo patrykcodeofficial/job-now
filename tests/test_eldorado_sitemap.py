@@ -51,3 +51,16 @@ async def test_fails_when_the_index_has_no_job_sitemaps() -> None:
 
     with pytest.raises(ValueError, match="No job sitemaps"):
         await fetch_sitemap_entries("x", fetch_text)
+
+
+def test_an_impossible_offer_id_makes_the_whole_sitemap_invalid_like_in_the_node_version() -> None:
+    with pytest.raises(ValueError, match="Invalid offer id 0"):
+        parse_jobs_sitemap("<urlset><url><loc>https://czyjesteldorado.pl/praca/0-x</loc></url></urlset>")
+
+
+def test_reads_only_ascii_digits_and_the_end_of_the_path_like_javascript() -> None:
+    xml = (
+        "<urlset><url><loc>https://czyjesteldorado.pl/praca/\u0663-x</loc></url>"
+        "<url><loc>https://czyjesteldorado.pl/praca/7-x/more</loc></url></urlset>"
+    )
+    assert parse_jobs_sitemap(xml) == []

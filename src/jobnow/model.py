@@ -1,8 +1,10 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Final, TypeVar
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
+    Field,
     PlainSerializer,
     SerializerFunctionWrapHandler,
     StringConstraints,
@@ -11,11 +13,29 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
+T = TypeVar("T")
+
 NonEmpty = Annotated[str, StringConstraints(min_length=1)]
 """Text that may not be empty (zod: z.string().min(1))."""
 
 Trimmed = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 """Trimmed text that may not be empty (zod: z.string().trim().min(1))."""
+
+MAX_SAFE_INTEGER: Final = 2**53 - 1
+"""The largest integer zod's .int() accepts (JavaScript's Number.MAX_SAFE_INTEGER)."""
+
+PositiveSafeInt = Annotated[int, Field(gt=0, le=MAX_SAFE_INTEGER)]
+"""Positive integer input (ids, amounts) with the same upper limit as in the Node version (and safe for SQLite)."""
+
+
+def reject_null(value: Any) -> Any:
+    if value is None:
+        raise ValueError("expected a value, received null; leave the field out instead")
+    return value
+
+
+Omittable = Annotated[T | None, BeforeValidator(reject_null)]
+"""Optional input: may be left out, but not sent as null (zod: .optional()). Absent = None."""
 
 
 def js_number(value: float) -> int | float:
@@ -54,11 +74,19 @@ VALUE_ERROR_PREFIX = "Value error, "
 """Pydantic's prefix for messages of our own validators; zod has none."""
 
 
+def issue_path(loc: tuple[int | str, ...]) -> str:
+    """("experience", 0, "start") -> "experience[0].start", the way zod writes paths."""
+    path = ""
+    for part in loc:
+        path += f"[{part}]" if isinstance(part, int) else f".{part}" if path else part
+    return path
+
+
 def format_validation_error(error: ValidationError) -> str:
     """One "✖ message / → at path" pair per problem, like zod's prettifyError."""
     lines: list[str] = []
     for issue in error.errors(include_url=False):
-        path = ".".join(str(part) for part in issue["loc"])
+        path = issue_path(issue["loc"])
         message = issue["msg"].removeprefix(VALUE_ERROR_PREFIX)
         lines.append(f"✖ {message}" + (f"\n  → at {path}" if path else ""))
     return "\n".join(lines)

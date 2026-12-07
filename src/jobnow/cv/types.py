@@ -1,13 +1,13 @@
 from pydantic import Field
 
 from jobnow.jobs.types import DatabaseStatus, JobSummary, Keyword, SearchJobsParams
-from jobnow.model import JsNumber, Model
+from jobnow.model import JsNumber, Model, Omittable
 
 
 class MatchJobsParams(SearchJobsParams):
     """Input of match_jobs: the search_jobs filters."""
 
-    keyword: Keyword | None = Field(
+    keyword: Omittable[Keyword] = Field(
         default=None,
         description="Whole words matched in title, company, technologies and roles, e.g. 'React', 'node.js'. "
         "All words must match. Omit to rank all offers that pass the other filters.",

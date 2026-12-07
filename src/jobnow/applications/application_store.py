@@ -5,28 +5,35 @@ import threading
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Final
 
-from pydantic import AfterValidator, Field, PositiveInt, ValidationError
+from pydantic import AfterValidator, Field, ValidationError
 
-from jobnow.model import Model, format_validation_error
+from jobnow.model import Model, PositiveSafeInt, format_validation_error
+from jobnow.util.js_json import parse_json
 
 FIX_HINT: Final = "Fix the file by hand; the server does not change it while it is invalid."
-DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def _date(value: str) -> str:
-    if not DATE_RE.match(value):
-        raise ValueError("expected YYYY-MM-DD")
-    return value
+    """A real calendar date as YYYY-MM-DD (zod: z.iso.date(), same message)."""
+    try:
+        if DATE_RE.fullmatch(value):
+            date.fromisoformat(value)
+            return value
+    except ValueError:
+        pass
+    raise ValueError("Invalid ISO date")
 
 
 class Application(Model):
     """One offer the user applied to. Title, company and URL are copied from the offer,
     because the sync deletes expired offers from the database."""
 
-    offer_id: PositiveInt
+    offer_id: PositiveSafeInt
     title: str
     company: str
     url: str
@@ -60,7 +67,7 @@ def read_applications(path: Path) -> list[Application]:
     except FileNotFoundError:
         return []
     try:
-        data = json.loads(text)
+        data = parse_json(text)
     except json.JSONDecodeError as error:
         raise ValueError(f"Applications file at {path} is not valid JSON ({error}). {FIX_HINT}") from error
     try:

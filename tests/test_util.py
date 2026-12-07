@@ -2,7 +2,8 @@ import asyncio
 import time
 from datetime import UTC, datetime, timedelta, timezone
 
-from pydantic import Field
+import pytest
+from pydantic import Field, ValidationError
 
 from jobnow.config import load_config
 from jobnow.model import Model
@@ -56,3 +57,39 @@ def test_config_defaults_and_env_overrides() -> None:
     assert not custom.sync.enabled
     assert custom.sync.crawl.page_delay_ms == 0
     assert str(custom.db_path) == "x.sqlite"
+
+
+@pytest.mark.parametrize(
+    ("value", "enabled"),
+    [
+        ("false", False),
+        ("OFF", False),
+        ("n", False),
+        ("disabled", False),
+        ("1", True),
+        ("Yes", True),
+        ("enabled", True),
+    ],
+)
+def test_sync_enabled_takes_the_same_words_as_the_node_version(value: str, enabled: bool) -> None:
+    assert load_config({"SYNC_ENABLED": value}).sync.enabled is enabled
+
+
+@pytest.mark.parametrize(("value", "delay"), [("", 0), (" 250 ", 250), ("0x10", 16), ("1e3", 1000), ("5.0", 5)])
+def test_numbers_are_read_like_javascript_reads_them(value: str, delay: int) -> None:
+    assert load_config({"PAGE_DELAY_MS": value}).sync.crawl.page_delay_ms == delay
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"SYNC_ENABLED": "t"},
+        {"SYNC_ENABLED": ""},
+        {"PAGE_DELAY_MS": "1.5"},
+        {"PAGE_DELAY_MS": "Infinity"},
+        {"DB_PATH": ""},
+    ],
+)
+def test_rejects_the_values_the_node_version_rejects(env: dict[str, str]) -> None:
+    with pytest.raises(ValidationError):
+        load_config(env)

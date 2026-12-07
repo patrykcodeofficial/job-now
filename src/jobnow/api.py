@@ -92,7 +92,11 @@ def main() -> None:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         http_client = create_http_client(config.user_agent, config.request_timeout_ms)
-        sync_loop = start_sync(config, store, create_fetch_text(http_client)) if config.sync.enabled else None
+        sync_loop = (
+            start_sync(config, store, create_fetch_text(http_client, config.request_timeout_ms))
+            if config.sync.enabled
+            else None
+        )
         try:
             yield
         finally:

@@ -1,17 +1,19 @@
 """Settings: environment variables (all optional, same names as the Node version) and fixed constants."""
 
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 from pathlib import Path
-from typing import Final
+from typing import Annotated, Any, Final
 from urllib.parse import urljoin
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, NonNegativeInt, PositiveFloat, PositiveInt
+from pydantic import AnyHttpUrl, BaseModel, BeforeValidator, ConfigDict, Field
 
 from jobnow.model import NonEmpty
+from jobnow.util.numbers import js_number_from_text
 
 SERVER_NAME: Final = "jobnow-python"
 
@@ -29,22 +31,56 @@ PROGRESS_EVERY_PAGES: Final = 100
 BACKLOG_PAUSE_MS: Final = 30 * 1000
 
 
-class Env(BaseModel):
-    """Environment variables. Empty values are errors, like in the Node version."""
+TRUE_WORDS: Final = frozenset({"true", "1", "yes", "on", "y", "enabled"})
+FALSE_WORDS: Final = frozenset({"false", "0", "no", "off", "n", "disabled"})
 
-    model_config = ConfigDict(extra="ignore")
+
+def string_bool(value: Any) -> Any:
+    """The words zod's z.stringbool() accepts, in any letter case."""
+    if not isinstance(value, str):
+        return value
+    word = value.lower()
+    if word in TRUE_WORDS:
+        return True
+    if word in FALSE_WORDS:
+        return False
+    raise ValueError(f"expected one of {', '.join(sorted(TRUE_WORDS | FALSE_WORDS))}")
+
+
+def js_number(value: Any) -> Any:
+    """Text read as zod's z.coerce.number() reads it (JavaScript's Number()); it must give a finite number.
+    Whole numbers come back as int."""
+    if not isinstance(value, str):
+        return value
+    number = js_number_from_text(value)
+    if math.isnan(number):
+        raise ValueError("expected a number")
+    if math.isinf(number):
+        raise ValueError("expected a finite number")
+    return int(number) if number.is_integer() else number
+
+
+StringBool = Annotated[bool, BeforeValidator(string_bool)]
+Number = Annotated[float, BeforeValidator(js_number)]
+Integer = Annotated[int, BeforeValidator(js_number)]
+
+
+class Env(BaseModel):
+    """Environment variables, read the way the Node version reads them. Empty text values are errors."""
+
+    model_config = ConfigDict(extra="ignore", strict=True)
 
     # HTTP
     USER_AGENT: NonEmpty | None = None
-    REQUEST_TIMEOUT_MS: PositiveInt = 15_000
+    REQUEST_TIMEOUT_MS: Integer = Field(default=15_000, gt=0)
     # Local copy of Eldorado
     ELDORADO_BASE_URL: AnyHttpUrl = AnyHttpUrl("https://czyjesteldorado.pl")
     DB_PATH: NonEmpty | None = None
-    SYNC_ENABLED: bool = True
-    SYNC_INTERVAL_HOURS: PositiveFloat = 1
-    MAX_PAGES_PER_PASS: PositiveInt = 500
-    PAGE_DELAY_MS: NonNegativeInt = 1500
-    RETRY_BACKOFF_MS: PositiveInt = 30_000
+    SYNC_ENABLED: StringBool = True
+    SYNC_INTERVAL_HOURS: Number = Field(default=1, gt=0)
+    MAX_PAGES_PER_PASS: Integer = Field(default=500, gt=0)
+    PAGE_DELAY_MS: Integer = Field(default=1500, ge=0)
+    RETRY_BACKOFF_MS: Integer = Field(default=30_000, gt=0)
     # CV generator
     PROFILE_PATH: NonEmpty | None = None
     CV_OUTPUT_DIR: NonEmpty | None = None
@@ -53,7 +89,7 @@ class Env(BaseModel):
     APPLICATIONS_PATH: NonEmpty | None = None
     # REST API
     API_HOST: NonEmpty = "127.0.0.1"
-    API_PORT: int = Field(default=8000, ge=1, le=65535)
+    API_PORT: Integer = Field(default=8000, ge=1, le=65535)
 
 
 @dataclass(frozen=True)

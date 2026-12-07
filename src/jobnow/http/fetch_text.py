@@ -1,7 +1,10 @@
+import asyncio
 import math
 from collections.abc import Awaitable, Callable
 
 import httpx
+
+from jobnow.util.numbers import js_number_from_text
 
 FetchText = Callable[[str], Awaitable[str]]
 
@@ -20,10 +23,7 @@ class HttpError(Exception):
 def parse_retry_after(header: str | None) -> float | None:
     if not header:
         return None
-    try:
-        seconds = float(header)
-    except ValueError:
-        return None
+    seconds = js_number_from_text(header)
     return seconds * 1000 if math.isfinite(seconds) else None
 
 
@@ -31,13 +31,15 @@ def create_http_client(user_agent: str, timeout_ms: int) -> httpx.AsyncClient:
     return httpx.AsyncClient(headers={"User-Agent": user_agent}, timeout=timeout_ms / 1000, follow_redirects=True)
 
 
-def create_fetch_text(client: httpx.AsyncClient) -> FetchText:
-    """GET returning the body as UTF-8 text. Non-2xx responses raise HttpError."""
+def create_fetch_text(client: httpx.AsyncClient, timeout_ms: int) -> FetchText:
+    """GET returning the body as UTF-8 text (a leading BOM dropped, like fetch's res.text()).
+    Non-2xx responses raise HttpError. timeout_ms limits the whole request, body included (TimeoutError)."""
 
     async def fetch_text(url: str) -> str:
-        response = await client.get(url)
+        async with asyncio.timeout(timeout_ms / 1000):
+            response = await client.get(url)
         if not response.is_success:
             raise HttpError(response.status_code, url, parse_retry_after(response.headers.get("retry-after")))
-        return response.content.decode("utf-8", errors="replace")
+        return response.content.decode("utf-8-sig", errors="replace")
 
     return fetch_text

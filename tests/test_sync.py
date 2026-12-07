@@ -216,6 +216,19 @@ async def test_retries_after_429_honouring_retry_after(store: OfferStore) -> Non
     assert waits == [0, 5000, 0, 10, 0]  # delay, Retry-After, delay, backoff, delay
 
 
+async def test_logs_retries_the_way_the_node_version_does(store: OfferStore) -> None:
+    logs: list[str] = []
+
+    async def no_sleep(_ms: float, _stop: asyncio.Event) -> None:
+        pass
+
+    fetch = FakeFetch(overrides={ALLEGRO.url: [fail(429, 1500)]})
+    deps = CrawlDeps(store=store, fetch_text=fetch, sleep=no_sleep, log=logs.append, now=now)
+    await crawl_offers([ALLEGRO], deps, CRAWL_OPTIONS, asyncio.Event())
+
+    assert logs[0] == f"page {ALLEGRO.id}: Error: HTTP 429 for x; retry 1/2 in 1500ms"
+
+
 async def test_gives_up_on_a_page_after_max_retries_and_continues(store: OfferStore) -> None:
     fetch = FakeFetch(overrides={ALLEGRO.url: [fail(429), fail(429), fail(429)]})
     result = await crawl(store, fetch, [ALLEGRO, ITMATCH])

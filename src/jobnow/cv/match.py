@@ -6,7 +6,7 @@ from jobnow.cv.types import SkillMatch
 from jobnow.jobs.search_tokens import normalize_text
 from jobnow.util.numbers import round_half_up
 
-JS_SUFFIX_RE = re.compile(r"^(.{2,}?)\.?js$")
+JS_SUFFIX_RE = re.compile(r"^(.{2,}?)\.?js\Z")
 """React.js, ReactJS -> react; Node.js, NodeJS -> node. A bare "JS" is left alone."""
 
 SKILL_ALIASES: Final = {"js": "javascript", "ts": "typescript", "postgres": "postgresql"}

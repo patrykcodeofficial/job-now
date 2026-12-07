@@ -8,6 +8,7 @@ import httpx
 from jobnow.config import CrawlOptions
 from jobnow.db.offer_store import OfferStore
 from jobnow.http.fetch_text import FetchText, HttpError
+from jobnow.model import js_number
 from jobnow.sources.eldorado.offer_page import parse_offer_page
 from jobnow.sources.eldorado.sitemap import SitemapEntry
 from jobnow.util.log import Log
@@ -39,6 +40,12 @@ class CrawlResult:
 PageOutcome = Literal["saved", "removed", "failed", "stopped"]
 
 
+def js_error_text(error: Exception) -> str:
+    """The error as the Node version's log prints it (String(error)): "Error: HTTP 429 for ..."."""
+    name = "Error" if isinstance(error, HttpError) else type(error).__name__
+    return f"{name}: {error}"
+
+
 def is_retryable(error: Exception) -> bool:
     if isinstance(error, HttpError):
         return error.status == 429 or error.status >= 500
@@ -68,7 +75,10 @@ async def crawl_one(entry: SitemapEntry, deps: CrawlDeps, options: CrawlOptions,
             if is_retryable(error) and attempt < options.max_retries:
                 retry_after = error.retry_after_ms if isinstance(error, HttpError) else None
                 wait_ms = retry_after if retry_after is not None else options.retry_backoff_ms
-                deps.log(f"page {entry.id}: {error}; retry {attempt + 1}/{options.max_retries} in {wait_ms:.0f}ms")
+                deps.log(
+                    f"page {entry.id}: {js_error_text(error)}; retry {attempt + 1}/{options.max_retries} "
+                    f"in {js_number(wait_ms)}ms"
+                )
                 await deps.sleep(wait_ms, stop)
                 attempt += 1
                 continue

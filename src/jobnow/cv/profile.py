@@ -7,15 +7,17 @@ from typing import Annotated
 from pydantic import AfterValidator, AnyUrl, EmailStr, Field, TypeAdapter, ValidationError
 
 from jobnow.errors import UserError
-from jobnow.model import Model, NonEmpty, format_validation_error
+from jobnow.model import Model, NonEmpty, Omittable, format_validation_error
+from jobnow.util.js_json import parse_json
 
-YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+YEAR_MONTH_RE = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
+"""Used with fullmatch: Python's "$" also matches before a final newline and "\\d" also takes non-ASCII digits."""
 EXAMPLE_HINT = "Compare it with profile.example.json."
 URL_ADAPTER: TypeAdapter[AnyUrl] = TypeAdapter(AnyUrl)
 
 
 def _year_month(value: str) -> str:
-    if not YEAR_MONTH_RE.match(value):
+    if not YEAR_MONTH_RE.fullmatch(value):
         raise ValueError("expected YYYY-MM")
     return value
 
@@ -41,9 +43,9 @@ class Experience(Model):
     id: NonEmpty
     role: NonEmpty
     company: NonEmpty
-    location: NonEmpty | None = None
+    location: Omittable[NonEmpty] = None
     start: YearMonth
-    end: YearMonth | None = None
+    end: Omittable[YearMonth] = None
     """None = current position."""
     highlights: list[NonEmpty] = Field(min_length=1)
     skills: list[NonEmpty] = Field(default_factory=list)
@@ -53,7 +55,7 @@ class Project(Model):
     id: NonEmpty
     name: NonEmpty
     description: NonEmpty
-    url: Url | None = None
+    url: Omittable[Url] = None
     highlights: list[NonEmpty] = Field(default_factory=list)
     skills: list[NonEmpty] = Field(default_factory=list)
 
@@ -61,9 +63,9 @@ class Project(Model):
 class Education(Model):
     institution: NonEmpty
     degree: NonEmpty
-    field: NonEmpty | None = None
+    field: Omittable[NonEmpty] = None
     start: YearMonth
-    end: YearMonth | None = None
+    end: Omittable[YearMonth] = None
 
 
 class Language(Model):
@@ -76,8 +78,8 @@ class Basics(Model):
     name: NonEmpty
     headline: NonEmpty
     email: EmailStr
-    phone: NonEmpty | None = None
-    location: NonEmpty | None = None
+    phone: Omittable[NonEmpty] = None
+    location: Omittable[NonEmpty] = None
     links: list[Link] = Field(default_factory=list)
 
 
@@ -113,7 +115,7 @@ def duplicate_ids(data: object) -> list[str]:
             if not isinstance(item_id, str):
                 continue
             if item_id in seen:
-                problems.append(f'✖ duplicate id "{item_id}"\n  → at {section}.{index}.id')
+                problems.append(f'✖ duplicate id "{item_id}"\n  → at {section}[{index}].id')
             seen.add(item_id)
     return problems
 
@@ -122,7 +124,7 @@ def parse_profile(data: object) -> Profile:
     problems: list[str] = []
     profile: Profile | None = None
     try:
-        profile = Profile.model_validate(data)
+        profile = Profile.model_validate(data, strict=True)
     except ValidationError as error:
         problems.append(format_validation_error(error))
     problems.extend(duplicate_ids(data))
@@ -137,7 +139,7 @@ def load_profile(path: Path) -> Profile:
     except FileNotFoundError as error:
         raise UserError(f"Profile not found at {path}. Copy profile.example.json there and fill it in.") from error
     try:
-        data = json.loads(text)
+        data = parse_json(text)
     except json.JSONDecodeError as error:
         raise UserError(f"Profile at {path} is not valid JSON ({error}). {EXAMPLE_HINT}") from error
     try:

@@ -3,12 +3,13 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 from jobnow.http.fetch_text import FetchText
+from jobnow.model import MAX_SAFE_INTEGER
 
 LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
 URL_BLOCK_RE = re.compile(r"<url>(.*?)</url>", re.DOTALL)
 LASTMOD_RE = re.compile(r"<lastmod>\s*([^<\s]+)\s*</lastmod>")
-JOBS_SITEMAP_PATH_RE = re.compile(r"/sitemap/jobs/\d+\.xml$")
-OFFER_ID_RE = re.compile(r"/praca/(\d+)-[^/]+$")
+JOBS_SITEMAP_PATH_RE = re.compile(r"/sitemap/jobs/[0-9]+\.xml\Z")
+OFFER_ID_RE = re.compile(r"/praca/([0-9]+)-[^/]+\Z")
 
 
 @dataclass(frozen=True)
@@ -31,11 +32,15 @@ def parse_jobs_sitemap(xml: str) -> list[SitemapEntry]:
         if loc is None:
             continue
         url = loc.group(1)
-        offer_id = OFFER_ID_RE.search(urlparse(url).path)
-        if offer_id is None or int(offer_id.group(1)) <= 0:
+        match = OFFER_ID_RE.search(urlparse(url).path)
+        if match is None:
             continue
+        offer_id = int(match.group(1))
+        if not 0 < offer_id <= MAX_SAFE_INTEGER:
+            # Like the Node version: an impossible id makes the whole sitemap invalid, nothing is removed.
+            raise ValueError(f"Invalid offer id {offer_id} in the sitemap: {url}")
         lastmod = LASTMOD_RE.search(body)
-        entries.append(SitemapEntry(id=int(offer_id.group(1)), url=url, lastmod=lastmod.group(1) if lastmod else None))
+        entries.append(SitemapEntry(id=offer_id, url=url, lastmod=lastmod.group(1) if lastmod else None))
     return entries
 
 

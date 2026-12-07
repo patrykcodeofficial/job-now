@@ -7,12 +7,12 @@ from jobnow.applications.mark_applied import MarkApplied
 from jobnow.applications.types import ListApplicationsResult, MarkAppliedParams, MarkAppliedResult
 from jobnow.model import Model
 from jobnow.tools.jobs import READ_ONLY
-from jobnow.tools.registry import ToolSpec
+from jobnow.tools.registry import ToolSpec, parse_input
 
 
 def mark_applied_tool(mark_applied: MarkApplied) -> ToolSpec:
     async def run(arguments: dict[str, Any]) -> Model:
-        return mark_applied(MarkAppliedParams.model_validate(arguments).offer_id)
+        return mark_applied(parse_input(MarkAppliedParams, arguments).offer_id)
 
     return ToolSpec(
         name="mark_applied",

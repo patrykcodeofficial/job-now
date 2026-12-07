@@ -87,3 +87,19 @@ def test_reports_a_corrupt_file_clearly_and_never_overwrites_it(tmp_path: Path) 
 
     assert (tmp_path / "broken.json").read_text(encoding="utf-8") == "{ not json"
     assert (tmp_path / "invalid.json").read_text(encoding="utf-8") == invalid_content
+
+
+@pytest.mark.parametrize("applied_on", ["2026-02-30", "2026-13-01", "2026-1-1", "2026-12-07\n"])
+def test_accepts_only_real_calendar_dates_like_the_node_version(tmp_path: Path, applied_on: str) -> None:
+    data = {"applications": [{**entry(7).model_dump(), "appliedOn": applied_on}]}
+    (tmp_path / "a.json").write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"Invalid ISO date\n  → at applications\[0\]\.appliedOn"):
+        create_application_store(tmp_path / "a.json").list_all()
+
+
+def test_reads_a_whole_float_offer_id_like_the_node_version(tmp_path: Path) -> None:
+    data = {"applications": [{**entry(7).model_dump(), "offerId": 7.0}]}
+    (tmp_path / "a.json").write_text(json.dumps(data), encoding="utf-8")
+
+    assert create_application_store(tmp_path / "a.json").list_all() == [entry(7)]

@@ -9,13 +9,15 @@ from pydantic import BeforeValidator, Field, ValidationError
 from jobnow.jobs.offer import Amount, Offer, Salary
 from jobnow.model import Model
 from jobnow.sources.eldorado.sitemap import SitemapEntry
+from jobnow.util.js_json import parse_json
 from jobnow.util.time import iso_timestamp, utc_now
 
 # ---------- 1. Embedded Next.js data (primary, full details) ----------
 
 FLIGHT_CHUNK_RE = re.compile(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)')
 JOB_MARKER: Final = '"job":{"id":'
-TEXT_REFERENCE_RE = re.compile(r"^\$([0-9a-f]+)$")
+TEXT_REFERENCE_RE = re.compile(r"\$([0-9a-f]+)")
+"""Used with fullmatch ("$1a" yes, "$1a\\n" no, like the JavaScript regex)."""
 
 
 def _none_to_list(value: Any) -> Any:
@@ -138,7 +140,7 @@ def resolve_flight_string(payload: str, value: str | None) -> str | None:
         return value
     if value.startswith("$$"):
         return value[1:]
-    reference = TEXT_REFERENCE_RE.match(value)
+    reference = TEXT_REFERENCE_RE.fullmatch(value)
     return flight_text_row(payload, reference.group(1)) if reference else None
 
 
@@ -152,7 +154,7 @@ def extract_page_job(html: str) -> PageJob | None:
     if object_text is None:
         return None
     try:
-        job = PageJob.model_validate(json.loads(object_text))
+        job = PageJob.model_validate(parse_json(object_text), strict=True)  # strict like zod: no "7" for 7
     except ValidationError:
         return None
     if job.description is None:
@@ -214,7 +216,7 @@ class JsonLdJobPosting(Model):
 def extract_json_ld_job_posting(html: str) -> JsonLdJobPosting | None:
     for match in JSON_LD_RE.finditer(html):
         try:
-            return JsonLdJobPosting.model_validate(json.loads(match.group(1)))
+            return JsonLdJobPosting.model_validate(parse_json(match.group(1)), strict=True)
         except (json.JSONDecodeError, ValidationError):
             continue
     return None

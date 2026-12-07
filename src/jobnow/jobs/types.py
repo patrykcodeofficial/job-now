@@ -1,9 +1,9 @@
 from typing import Annotated, Literal, get_args
 
-from pydantic import Field, PositiveInt, StringConstraints
+from pydantic import Field, StringConstraints
 
 from jobnow.jobs.offer import Salary
-from jobnow.model import Model
+from jobnow.model import MAX_SAFE_INTEGER, Model, Omittable, PositiveSafeInt
 
 Seniority = Literal["intern", "junior", "mid", "senior", "lead", "c_level"]
 """Seniority values used by czyjesteldorado.pl ("lead" = Lead / Manager, "c_level" = C-Level)."""
@@ -24,32 +24,32 @@ City = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 class SearchJobsParams(Model):
     """Input of search_jobs."""
 
-    keyword: Keyword | None = Field(
+    keyword: Omittable[Keyword] = Field(
         default=None,
         description="Whole words matched in title, company, technologies and roles, e.g. 'TypeScript', "
         "'React Native', 'node.js'. All words must match. Omit to list newest offers.",
     )
-    seniority: Seniority | None = Field(default=None, description="Seniority level")
-    remote: bool | None = Field(
+    seniority: Omittable[Seniority] = Field(default=None, description="Seniority level")
+    remote: Omittable[bool] = Field(
         default=None, description="true = offers that allow remote work, false = hybrid/office only"
     )
-    city: City | None = Field(
+    city: Omittable[City] = Field(
         default=None,
         description="City name in Polish, e.g. 'Warszawa', 'Kraków', 'Wrocław'. Case and Polish letters do not matter.",
     )
-    contract_type: ContractType | None = Field(
+    contract_type: Omittable[ContractType] = Field(
         default=None,
         description="employment_contract = umowa o pracę, mandate_contract = umowa zlecenie, "
         "internship = staż, agency_contract = umowa agencyjna",
     )
-    min_salary: PositiveInt | None = Field(
+    min_salary: Omittable[PositiveSafeInt] = Field(
         default=None,
         description="Minimum monthly salary in PLN. The LOWER end of the offer's salary range must reach it "
         "(for contractType, if given). Hourly rates count x160, daily x20, yearly /12. "
         "Offers without a PLN salary are excluded.",
     )
     limit: int = Field(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="Page size")
-    offset: int = Field(default=0, ge=0, description="Skip this many results (pagination)")
+    offset: int = Field(default=0, ge=0, le=MAX_SAFE_INTEGER, description="Skip this many results (pagination)")
 
 
 class JobSummary(Model):
@@ -72,7 +72,7 @@ class JobSummary(Model):
 class GetJobParams(Model):
     """Input of get_job."""
 
-    id: PositiveInt = Field(description="Offer id from search_jobs results")
+    id: PositiveSafeInt = Field(description="Offer id from search_jobs results")
 
 
 class JobDetails(JobSummary):
