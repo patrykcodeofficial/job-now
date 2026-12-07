@@ -1,8 +1,11 @@
 """Test data shared by several test files."""
 
+import json
 from pathlib import Path
 from typing import Any
 
+from jobnow.cv.profile import Profile, parse_profile
+from jobnow.cv.tailored import TailoredCv
 from jobnow.jobs.offer import Offer
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -48,3 +51,36 @@ def make_offer(**overrides: Any) -> Offer:
         "fetched_at": "2026-12-07T12:00:00.000Z",
     }
     return Offer.model_validate({**data, **overrides})
+
+
+def example_profile_data() -> dict[str, Any]:
+    """The bundled example profile (fictional data) as JSON."""
+    data: dict[str, Any] = json.loads((ROOT / "profile.example.json").read_text(encoding="utf-8"))
+    return data
+
+
+def example_profile() -> Profile:
+    return parse_profile(example_profile_data())
+
+
+def tailored_cv(**overrides: Any) -> TailoredCv:
+    """A valid CV for the example profile; override fields per test (camelCase keys, like the tool input)."""
+    return TailoredCv.model_validate({**tailored_cv_input(), **overrides})
+
+
+def tailored_cv_input() -> dict[str, Any]:
+    return {
+        "offerId": 7,
+        "language": "pl",
+        "headline": "Frontend Developer (React, TypeScript)",
+        "summary": "Frontend developer z doświadczeniem w React i TypeScript.",
+        "skills": ["react", "TypeScript", "Node.js"],
+        "experience": [
+            {"id": "example-labs", "highlights": ["Komponenty React w bibliotece UI dla 4 produktów."]},
+            {
+                "id": "acme",
+                "highlights": ["Panel klienta w React i TypeScript dla ok. 5 tys. firm.", "API raportów w Node.js."],
+            },
+        ],
+        "projects": [{"id": "jobnow", "highlights": ["Synchronizacja w tle i migracje SQLite."]}],
+    }

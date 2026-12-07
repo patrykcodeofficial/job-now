@@ -1,0 +1,87 @@
+{
+  "basics": {
+    "name": "Jan Kowalski",
+    "headline": "Fullstack Developer (React, Node.js, AI)",
+    "email": "jan.kowalski@example.com",
+    "phone": "+48 500 000 000",
+    "location": "Wrocław",
+    "links": [
+      { "label": "GitHub", "url": "https://github.com/your-username" },
+      { "label": "LinkedIn", "url": "https://www.linkedin.com/in/your-username" }
+    ]
+  },
+  "summary": "Fullstack developer z 2 latami doświadczenia komercyjnego w React i Node.js. Buduję aplikacje webowe w TypeScript i integracje z modelami językowymi (Claude API, MCP).",
+  "skills": [
+    "TypeScript",
+    "JavaScript",
+    "React",
+    "Next.js",
+    "Node.js",
+    "Express",
+    "REST API",
+    "SQL",
+    "PostgreSQL",
+    "SQLite",
+    "Git",
+    "Docker",
+    "Vitest",
+    "Claude API",
+    "MCP",
+    "HTML",
+    "CSS"
+  ],
+  "experience": [
+    {
+      "id": "acme",
+      "role": "Fullstack Developer",
+      "company": "Acme Software",
+      "location": "Wrocław (hybrydowo)",
+      "start": "2024-03",
+      "highlights": [
+        "Rozwijam panel klienta w React i TypeScript używany przez ok. 5 tys. firm.",
+        "Zbudowałem w Node.js API do raportów, które skróciło generowanie raportu z 40 s do 3 s.",
+        "Wdrożyłem asystenta AI do obsługi zgłoszeń oparty o Claude API."
+      ],
+      "skills": ["React", "TypeScript", "Node.js", "PostgreSQL", "Claude API"]
+    },
+    {
+      "id": "example-labs",
+      "role": "Junior Frontend Developer",
+      "company": "Example Labs",
+      "location": "zdalnie",
+      "start": "2023-01",
+      "end": "2024-02",
+      "highlights": [
+        "Tworzyłem komponenty React do biblioteki UI używanej w 4 produktach.",
+        "Napisałem testy jednostkowe, które podniosły pokrycie kodu z 30% do 70%."
+      ],
+      "skills": ["React", "JavaScript", "CSS", "Vitest"]
+    }
+  ],
+  "projects": [
+    {
+      "id": "jobnow",
+      "name": "JobNow",
+      "description": "Serwer MCP do wyszukiwania ofert IT w Polsce z lokalnej, automatycznie synchronizowanej bazy ok. 15 tys. ofert.",
+      "url": "https://github.com/your-username/jobnow",
+      "highlights": [
+        "Synchronizacja w tle z wznawianiem, blokadą między procesami i migracjami schematu SQLite.",
+        "Filtry po stanowisku, mieście, umowie i minimalnym wynagrodzeniu; testy i CI w GitHub Actions."
+      ],
+      "skills": ["TypeScript", "Node.js", "SQLite", "MCP", "Vitest"]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Politechnika Wrocławska",
+      "degree": "Inżynier",
+      "field": "Informatyka",
+      "start": "2019-10",
+      "end": "2023-02"
+    }
+  ],
+  "languages": [
+    { "name": "polski", "level": "ojczysty" },
+    { "name": "angielski", "level": "B2" }
+  ]
+}

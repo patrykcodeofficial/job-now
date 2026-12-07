@@ -41,10 +41,15 @@ class Model(BaseModel):
         return data
 
 
+VALUE_ERROR_PREFIX = "Value error, "
+"""Pydantic's prefix for messages of our own validators; zod has none."""
+
+
 def format_validation_error(error: ValidationError) -> str:
     """One "✖ message / → at path" pair per problem, like zod's prettifyError."""
     lines: list[str] = []
     for issue in error.errors(include_url=False):
         path = ".".join(str(part) for part in issue["loc"])
-        lines.append(f"✖ {issue['msg']}" + (f"\n  → at {path}" if path else ""))
+        message = issue["msg"].removeprefix(VALUE_ERROR_PREFIX)
+        lines.append(f"✖ {message}" + (f"\n  → at {path}" if path else ""))
     return "\n".join(lines)
