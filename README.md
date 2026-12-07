@@ -70,9 +70,11 @@ Input: a CV tailored to one offer, written by the AI client.
 | `headline` | job title under the name |
 | `summary` | 2–3 sentences for this offer |
 | `skills` | skills from the profile, the most relevant first |
-| `experience` | `[{ id, highlights }]`: every position from the profile with chosen, reworded points |
-| `projects` | `[{ id, highlights }]`: chosen projects from the profile, in print order |
-| `translations` | when the CV language differs from the profile: translated locations, project descriptions, education and language names |
+| `experience` | `[{ id, highlights, location? }]`: every position from the profile with chosen, reworded points |
+| `projects` | `[{ id, highlights, description? }]`: chosen projects from the profile, in print order |
+| `education`, `languages` | optional: every entry of the profile, translated |
+
+`location`, `description`, `education` and `languages` are given only when the CV language differs from the profile's: the same text, translated. The server checks that only entries the profile has are translated, not how well.
 
 Output: `pdfPath`, `htmlPath`, `fitsOnePage`, `pageFill` (content height / one A4 page) and, when the CV is too long, a `hint` on how much to cut.
 
@@ -192,6 +194,8 @@ uv sync
 uv run jobnow-mcp      # MCP server over stdio
 uv run jobnow-api      # REST API
 ```
+
+Without uv: `python -m venv .venv`, then `.venv/Scripts/pip install -e .` (Windows) or `.venv/bin/pip install -e .`.
 
 Try the MCP server in the MCP Inspector:
 
