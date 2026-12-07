@@ -3,6 +3,7 @@ from typing import Annotated, Any
 from pydantic import (
     BaseModel,
     ConfigDict,
+    PlainSerializer,
     SerializerFunctionWrapHandler,
     StringConstraints,
     ValidationError,
@@ -15,6 +16,14 @@ NonEmpty = Annotated[str, StringConstraints(min_length=1)]
 
 Trimmed = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 """Trimmed text that may not be empty (zod: z.string().trim().min(1))."""
+
+
+def js_number(value: float) -> int | float:
+    return int(value) if value.is_integer() else value
+
+
+JsNumber = Annotated[float, PlainSerializer(js_number)]
+"""A computed number written like JavaScript writes it: 1.0 as 1 (same JSON as the Node version)."""
 
 
 class Model(BaseModel):

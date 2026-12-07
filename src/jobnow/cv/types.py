@@ -1,7 +1,7 @@
 from pydantic import Field
 
 from jobnow.jobs.types import DatabaseStatus, JobSummary, Keyword, SearchJobsParams
-from jobnow.model import Model
+from jobnow.model import JsNumber, Model
 
 
 class MatchJobsParams(SearchJobsParams):
@@ -19,7 +19,7 @@ class MatchJobsParams(SearchJobsParams):
 
 
 class SkillMatch(Model):
-    score: float = Field(description="Share of the offer's technologies that are in the profile's skills, 0–1")
+    score: JsNumber = Field(description="Share of the offer's technologies that are in the profile's skills, 0–1")
     matched: list[str] = Field(description="Offer technologies the profile has")
     missing: list[str] = Field(description="Offer technologies the profile lacks")
 
@@ -42,5 +42,5 @@ class RenderCvResult(Model):
     pdf_path: str
     html_path: str = Field(description="Same CV as HTML, for a quick look in a browser")
     fits_one_page: bool = Field(description="false = longer than one A4 page: shorten it and call render_cv again")
-    page_fill: float = Field(description="Content height / one A4 page, e.g. 1.12 = 12% too long")
+    page_fill: JsNumber = Field(description="Content height / one A4 page, e.g. 1.12 = 12% too long")
     hint: str | None = None

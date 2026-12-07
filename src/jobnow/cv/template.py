@@ -50,15 +50,14 @@ h1 {{ font-size: 20pt; font-weight: 600; line-height: 1.2; }}
 .headline {{ font-size: 11pt; margin-top: 2pt; }}
 .contact {{ color: #555; margin-top: 3pt; }}
 .list span {{ white-space: nowrap; }}
-h2 {{ font-size: 11pt; font-weight: 600; margin: 11pt 0 4pt; padding-bottom: 2pt; border-bottom: 0.75pt solid #ccc;
-  break-after: avoid; }}
+h2 {{ font-size: 11pt; font-weight: 600; margin: 11pt 0 4pt; padding-bottom: 2pt; border-bottom: 0.75pt solid #ccc; break-after: avoid; }}
 .item + .item {{ margin-top: 6pt; }}
 .item {{ break-inside: avoid; }}
 .row {{ display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; }}
 .when {{ color: #555; white-space: nowrap; }}
 ul {{ padding-left: 13pt; margin-top: 2pt; }}
 li + li {{ margin-top: 1pt; }}
-"""
+"""  # noqa: E501 (byte for byte the CSS of the Node version)
 """Layout A: one column, black text, gray secondary text and rules, nothing else."""
 
 ESCAPES: Final = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}
