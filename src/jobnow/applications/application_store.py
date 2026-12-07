@@ -64,7 +64,8 @@ def read_applications(path: Path) -> list[Application]:
     except json.JSONDecodeError as error:
         raise ValueError(f"Applications file at {path} is not valid JSON ({error}). {FIX_HINT}") from error
     try:
-        return ApplicationsFile.model_validate(data).applications
+        # strict: our own file must have the exact types ("7" is not an offer id)
+        return ApplicationsFile.model_validate(data, strict=True).applications
     except ValidationError as error:
         raise ValueError(
             f"Invalid applications file at {path}:\n{format_validation_error(error)}\n{FIX_HINT}"
@@ -77,7 +78,7 @@ def write_applications(path: Path, applications: list[Application]) -> None:
     temp = path.with_name(f"{path.name}.{os.getpid()}-{uuid.uuid4()}.tmp")
     try:
         text = json.dumps(ApplicationsFile(applications=applications).model_dump(), ensure_ascii=False, indent=2)
-        temp.write_text(f"{text}\n", encoding="utf-8")
+        temp.write_bytes(f"{text}\n".encode())  # "\n" line ends on every OS, like the Node version
         os.replace(temp, path)
     except BaseException:
         temp.unlink(missing_ok=True)
