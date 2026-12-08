@@ -56,11 +56,13 @@ def render_cv_tool(render_cv: RenderCv, read_profile: ReadProfile) -> ToolSpec:
         name="render_cv",
         title="Render a tailored CV to PDF",
         description="Makes a one-page PDF CV for one job offer from the candidate profile (get_profile) and the "
-        "content you tailored to the offer (get_job). Checked rules: skills must come from the profile; experience "
-        "lists every profile job by id; projects are profile projects by id; each item has 1 to N highlights, "
-        "N = that item's highlights in the profile. Rephrase highlights for the offer but never add facts, numbers "
-        "or technologies. Name, contact, companies, dates, education and languages are taken from the profile. "
-        "If fitsOnePage is false, shorten and call again.",
+        "content you tailored to the offer (get_job). Checked rules: skills must come from the profile, in groups; "
+        "experience lists every profile job by id; projects are profile projects by id; each item has 1 to N "
+        "highlights, N = that item's highlights in the profile; the summary has at most 80 words; no buzzwords "
+        "(passionate, results-driven, skutecznie...); every number must appear in the profile. Rephrase highlights "
+        "for the offer, result first, using the offer's names for the same technologies, but never add facts, "
+        "numbers or technologies. Name, contact, companies, dates, education and languages are taken from the "
+        "profile. If fitsOnePage is false, shorten and call again.",
         input_model=TailoredCv,
         output_model=RenderCvResult,
         annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False),

@@ -9,7 +9,10 @@ def test_accepts_a_cv_built_from_the_profile() -> None:
 
 
 def test_rejects_an_invented_skill_and_lists_the_allowed_ones() -> None:
-    problems = validate_tailored(PROFILE, tailored_cv(skills=["React", "Kubernetes", "react"]))
+    problems = validate_tailored(
+        PROFILE,
+        tailored_cv(skills=[{"name": "A", "skills": ["React", "Kubernetes"]}, {"name": "B", "skills": ["react"]}]),
+    )
     assert problems == [
         'skills: "Kubernetes" is not in the profile',
         'skills: "react" is listed twice',
@@ -42,7 +45,7 @@ def test_rejects_more_highlights_than_the_profile_item_has_or_none() -> None:
         PROFILE,
         tailored_cv(
             experience=[
-                {"id": "acme", "highlights": ["1", "2", "3", "4"]},
+                {"id": "acme", "highlights": ["A", "B", "C", "D"]},
                 {"id": "example-labs", "highlights": []},
             ]
         ),
@@ -94,7 +97,10 @@ def test_rejects_translations_of_things_the_profile_does_not_have() -> None:
 
 def test_uses_the_profile_spelling_and_job_order_and_the_cv_projects_and_highlights() -> None:
     content = apply_tailored(PROFILE, tailored_cv())
-    assert content.skills == ["React", "TypeScript", "Node.js"]
+    assert [(g.name, g.skills) for g in content.skills] == [
+        ("Frontend", ["React", "TypeScript"]),
+        ("Backend", ["Node.js"]),
+    ]
     assert [(e.id, e.company, len(e.highlights)) for e in content.experience] == [
         ("acme", "Acme Software", 2),
         ("example-labs", "Example Labs", 1),
@@ -133,3 +139,30 @@ def test_prints_translated_location_description_education_and_languages() -> Non
         "Computer Science",
     )
     assert [(lang.name, lang.level) for lang in content.languages] == [("Polish", "native"), ("English", "B2")]
+
+
+def test_rejects_a_long_summary_buzzwords_and_numbers_the_profile_lacks() -> None:
+    cv = tailored_cv(
+        headline="Passionate Frontend Developer",
+        summary=" ".join(["słowo"] * 81),
+        experience=[
+            {"id": "acme", "highlights": ["Skutecznie skróciłem ładowanie o 47% dla ok. 5 tys. firm."]},
+            {"id": "example-labs", "highlights": ["Komponenty React w 4 produktach."]},
+        ],
+        projects=[{"id": "jobnow", "highlights": ["Baza 15 tys. ofert."], "description": "Serwer MCP, 99 narzędzi."}],
+    )
+    assert validate_tailored(PROFILE, cv) == [
+        "summary: 81 words, allowed at most 80",
+        'headline: "passionate" sounds like generic AI text; say what was done instead',
+        'experience "acme": "skutecznie" sounds like generic AI text; say what was done instead',
+        'experience "acme": the number 47 is not in the profile; never add numbers',
+        'projects "jobnow": the number 99 is not in the profile; never add numbers',
+    ]
+
+
+def test_prints_jobs_and_education_newest_first_and_the_consent() -> None:
+    reversed_jobs = PROFILE.model_copy(update={"experience": list(reversed(PROFILE.experience))})
+    content = apply_tailored(reversed_jobs, tailored_cv(consent="Wyrażam zgodę."))
+    assert [e.id for e in content.experience] == ["acme", "example-labs"]
+    assert content.consent == "Wyrażam zgodę."
+    assert apply_tailored(PROFILE, tailored_cv()).consent is None

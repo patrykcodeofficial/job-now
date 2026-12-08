@@ -91,7 +91,7 @@ async def test_asks_to_shorten_a_cv_longer_than_one_page(store: OfferStore, tmp_
 async def test_rejects_a_cv_that_adds_to_the_profile_without_writing_files(store: OfferStore, tmp_path: Path) -> None:
     inputs: list[str] = []
     async with connect(store, fake_pdf(0.8, inputs), tmp_path / "cv") as client:
-        result = await call(client, skills=["React", "Kubernetes"])
+        result = await call(client, skills=[{"name": "Tech", "skills": ["React", "Kubernetes"]}])
     assert result.is_error
     assert re.search(r'does not match the profile[\s\S]*"Kubernetes" is not in the profile', text(result))
     assert inputs == []

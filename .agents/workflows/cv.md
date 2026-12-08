@@ -19,18 +19,24 @@ Call `get_profile` once. It is the only source of facts about the candidate. If 
 ## 3. For each offer, one at a time
 
 1. Call `get_job` with the offer id. Read the title, `keywords`, requirements and responsibilities. If a part of the description is missing or unreadable, rely on the title and `keywords`.
-2. Write the whole CV in the offer's language: `language: "pl"` for an offer in Polish, `"en"` for an offer in English. Translate the profile's wording when needed.
+2. Write the whole CV in the offer's language: `language: "pl"` for an offer in Polish, `"en"` for an offer in English (the usual choice in Polish IT). Translate the profile's wording when needed.
 3. Prepare the `render_cv` input:
    - `offerId`: the offer id.
-   - `headline`: the job title closest to the offer that the profile supports, e.g. `Frontend Developer (React, TypeScript)`.
-   - `summary`: 2–3 sentences rewritten for this offer, built only from the profile's summary, experience and projects.
-   - `skills`: profile skills only, spelled as in the profile. The ones the offer asks for first, then other relevant ones. Leave out unrelated skills when space is short.
-   - `experience`: every job from the profile, by `id`. For each, pick the highlights that matter most for this offer (at least 1, at most as many as the profile has) and rephrase them in the offer's vocabulary.
-   - `projects`: the profile projects most relevant to the offer, by `id`, most relevant first; highlights as above. May be empty.
+   - `headline`: the target role and main stack, closest to the offer and supported by the profile, e.g. `Frontend Developer (React, TypeScript)`.
+   - `summary`: 2–3 sentences, at most 80 words, built only from the profile: what the candidate does, in which stack, and their strongest concrete result or project. No generic phrases.
+   - `skills`: profile skills only, in groups named in the CV language (e.g. Languages, Frameworks, Databases, Tools / Cloud, AI). The groups and skills the offer asks for first. Leave out unrelated skills when space is short. Never list soft skills.
+   - `experience`: every job from the profile, by `id` (printed newest first). For each, pick the highlights that matter most for this offer (at least 1, at most as many as the profile has) and rephrase them.
+   - `projects`: the profile projects most relevant to the offer, by `id`, most relevant first; highlights as above. May be empty. For a candidate with little work experience, projects are the main evidence: keep the strongest ones.
+   - `consent` (optional): if the offer gives a data-processing clause, copy it word for word. Otherwise, only for an employer in Poland, use `Wyrażam zgodę na przetwarzanie moich danych osobowych przez [company] na potrzeby obecnej i przyszłych rekrutacji.` (translated in an English CV). Leave it out in every other case.
    - Only when the CV language differs from the profile's: translate the remaining profile texts with the same meaning. Give `location` for each job that has one, `description` for each chosen project, `education` (degree and field of every entry, in profile order) and `languages` (name and level of every language, in profile order). Keep proper names (companies, schools, products) as they are.
-4. Never add anything that is not in the profile: no new skills, technologies, employers, roles, dates, numbers, responsibilities or claims. Rewording and translating are fine; changing the meaning is not. If the offer requires something the profile lacks, leave it out.
-5. Call `render_cv`. If it returns an error, fix every point it lists and call it again.
-6. If `fitsOnePage` is `false`, shorten: the summary first, then the least relevant highlights and projects, then the less relevant skills. Call `render_cv` again until it fits on one page.
+4. How to write highlights and the summary:
+   - Result first, then how: what changed or was built, its measure if the profile has one, and the technologies used. `Synced ~15k offers into SQLite with hourly background updates` beats `Worked on synchronization`.
+   - Use only the numbers the profile has, written the same way. The server rejects any other number.
+   - Use the offer's exact names for technologies the profile has (`PostgreSQL`, not `SQL databases`; `Kubernetes`, not `k8s` when the offer says Kubernetes).
+   - Plain, specific language. No buzzwords such as passionate, results-driven, dynamic, synergy, successfully, pasjonat, skutecznie, komunikatywny; the server rejects the common ones. Do not make the role sound bigger than the profile says.
+5. Never add anything that is not in the profile: no new skills, technologies, employers, roles, dates, numbers, responsibilities or claims. Rewording and translating are fine; changing the meaning is not. If the offer requires something the profile lacks, leave it out.
+6. Call `render_cv`. If it returns an error, fix every point it lists and call it again.
+7. If `fitsOnePage` is `false`, shorten: the summary first, then the least relevant highlights and projects, then the less relevant skills. Call `render_cv` again until it fits on one page.
 
 ## 4. Report
 

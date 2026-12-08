@@ -41,7 +41,7 @@ def test_uses_english_labels_and_present_for_an_english_cv() -> None:
     assert "obecnie" not in doc
 
 
-def test_prints_contact_dates_education_years_and_languages_from_the_profile() -> None:
+def test_prints_contact_dates_education_and_languages_from_the_profile() -> None:
     doc = text(html())
     assert (
         "Wrocław · jan.kowalski@example.com · +48 500 000 000 · github.com/your-username · "
@@ -49,9 +49,9 @@ def test_prints_contact_dates_education_years_and_languages_from_the_profile() -
     ) in doc
     assert "Fullstack Developer · Acme Software, Wrocław (hybrydowo) 03.2024 – obecnie" in doc
     assert "Junior Frontend Developer · Example Labs, zdalnie 01.2023 – 02.2024" in doc
-    assert "Politechnika Wrocławska · Inżynier, Informatyka 2019 – 2023" in doc
+    assert "Politechnika Wrocławska · Inżynier, Informatyka 10.2019 – 02.2023" in doc
     assert "polski (ojczysty) · angielski (B2)" in doc
-    assert "React · TypeScript · Node.js" in doc
+    assert "Frontend: React, TypeScript Backend: Node.js" in doc
 
 
 def test_escapes_html_everywhere() -> None:
@@ -71,6 +71,11 @@ def test_has_no_photo_tables_images_colors_or_consent_clause() -> None:
     assert not re.search(r"<(img|table|svg)\b", doc)
     assert not re.search(r"RODO|GDPR|przetwarzanie", doc, re.IGNORECASE)
     assert sorted(set(re.findall(r"#[0-9a-f]{3,6}\b", doc, re.IGNORECASE))) == ["#000", "#555", "#ccc"]
+
+
+def test_prints_the_consent_last_only_when_given() -> None:
+    doc = text(html(consent="Wyrażam zgodę na przetwarzanie moich danych osobowych."))
+    assert doc.endswith("angielski (B2) Wyrażam zgodę na przetwarzanie moich danych osobowych.")
 
 
 def test_skips_empty_sections() -> None:

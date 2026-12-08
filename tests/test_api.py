@@ -85,7 +85,9 @@ def test_renders_a_cv_and_rejects_one_that_breaks_the_rules(client: TestClient, 
     assert "hint" not in response.json()
     assert Path(response.json()["pdfPath"]).read_bytes() == b"%PDF-fake"
 
-    invalid = client.post("/cv", json={**tailored_cv_input(), "offerId": 495509, "skills": ["Kubernetes"]})
+    invalid = client.post(
+        "/cv", json={**tailored_cv_input(), "offerId": 495509, "skills": [{"name": "DevOps", "skills": ["Kubernetes"]}]}
+    )
     assert invalid.status_code == 400
     assert '"Kubernetes" is not in the profile' in invalid.json()["detail"]
 

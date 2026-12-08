@@ -68,11 +68,12 @@ Input: a CV tailored to one offer, written by the AI client.
 | `offerId` | offer `id` |
 | `language` | `pl` or `en`: the offer's language |
 | `headline` | job title under the name |
-| `summary` | 2–3 sentences for this offer |
-| `skills` | skills from the profile, the most relevant first |
+| `summary` | 2–3 sentences for this offer, at most 80 words |
+| `skills` | `[{ name, skills }]`: profile skills in named groups (e.g. Languages, Frameworks, Tools), the most relevant first |
 | `experience` | `[{ id, highlights, location? }]`: every position from the profile with chosen, reworded points |
 | `projects` | `[{ id, highlights, description? }]`: chosen projects from the profile, in print order |
 | `education`, `languages` | optional: every entry of the profile, translated |
+| `consent` | optional data-processing consent printed at the bottom: the offer's own clause, or a short one for an employer in Poland |
 
 `location`, `description`, `education` and `languages` are given only when the CV language differs from the profile's: the same text, translated. The server checks that only entries the profile has are translated, not how well.
 
@@ -103,14 +104,14 @@ Write down everything you actually do and have done: skills, every position with
 ### What the AI may change
 
 - **May:** rewrite the headline and summary for the offer, put the skills the offer asks for first, choose and reword points, choose and order projects, write everything in the offer's language.
-- **May not:** `render_cv` rejects skills that are not in the profile, unknown position and project `id`s, a missing position, and more points than the profile entry has. It lists every problem at once, so the client can fix them in one go.
+- **May not:** `render_cv` rejects skills that are not in the profile, unknown position and project `id`s, a missing position, more points than the profile entry has, a summary over 80 words, common buzzwords (passionate, results-driven, skutecznie...) and any number that is not in the profile. It lists every problem at once, so the client can fix them in one go.
 - **Copied from the profile unchanged:** name, contact, positions, companies, dates, project names, descriptions and links, education and languages.
 
 Reworded points cannot be checked word for word. The rule "no new facts, numbers or technologies" is in the tool description and in the workflow.
 
 ### Output
 
-`render_cv` writes `.data/cv/<YYYY-MM-DD>-<company>-<offerId>.pdf` and the same CV as `.html`. Layout: one clean A4 column with the name, headline and one contact line, then Summary, Skills, Experience, Projects, Education and Languages (labels in Polish or English). The PDF holds real text only: no photo, tables, icons or colours. `fitsOnePage` says whether it fits on one page; if not, the client shortens it and renders again.
+`render_cv` writes `.data/cv/<YYYY-MM-DD>-<company>-<offerId>.pdf` and the same CV as `.html`. Layout: one clean A4 column with the name, headline and one contact line, then Summary, Skills (in groups), Experience, Projects, Education and Languages (labels in Polish or English). Positions and education are printed newest first, all dates as MM.YYYY. The PDF holds real text only: no photo, tables, icons or colours. A consent clause is printed at the bottom only when the CV gives one. `fitsOnePage` says whether it fits on one page; if not, the client shortens it and renders again.
 
 The PDF is printed by an installed **Chrome or Edge** through Playwright (found in the usual install paths or set with `BROWSER_PATH`). No browser is downloaded. Without a browser the HTML is still saved and the error says where.
 

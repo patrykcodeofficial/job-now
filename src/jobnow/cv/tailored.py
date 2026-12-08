@@ -1,6 +1,7 @@
-from collections.abc import Sequence
+import re
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Final, Literal, Protocol
 
 from pydantic import Field
 
@@ -11,6 +12,36 @@ from jobnow.model import Model, Omittable, PositiveSafeInt, Trimmed
 CvLanguage = Literal["pl", "en"]
 
 TRANSLATION_NOTE = "Only when the CV language differs from the profile's; same meaning, translated."
+
+MAX_SUMMARY_WORDS: Final = 80
+
+GENERIC_PHRASES: Final = (
+    "passionate",
+    "results-driven",
+    "results-oriented",
+    "visionary",
+    "synergy",
+    "go-getter",
+    "team player",
+    "hard-working",
+    "hardworking",
+    "self-motivated",
+    "successfully",
+    "pasjonat",
+    "zorientowany na rezultat",
+    "zorientowana na rezultat",
+    "nastawiony na rezultat",
+    "nastawiona na rezultat",
+    "wizjoner",
+    "synergi",
+    "skutecznie",
+    "komunikatywn",
+    "odporny na stres",
+    "odporna na stres",
+)
+"""Empty buzzwords that make a CV read like generic AI text (lowercase, matched as substrings)."""
+
+NUMBER_RE: Final = re.compile(r"[0-9]+")
 
 
 class Item(Model):
@@ -43,6 +74,13 @@ class LanguageText(Model):
     level: Trimmed
 
 
+class SkillGroup(Model):
+    name: Trimmed = Field(
+        description="Group name in the CV language, e.g. Languages, Frameworks, Databases, Tools / Cloud, AI"
+    )
+    skills: list[Trimmed] = Field(min_length=1, description="Profile skills in this group, the offer's first")
+
+
 class TailoredCv(Model):
     """A CV for one offer, written by the AI client. It only selects, orders, rephrases and translates the
     profile; names, companies, dates and the list of schools and languages always come from the profile."""
@@ -53,13 +91,16 @@ class TailoredCv(Model):
         description="Job title under the name, aimed at the offer and true to the profile, "
         "e.g. 'Frontend Developer (React, TypeScript)'"
     )
-    summary: Trimmed = Field(description="2–3 sentences for this offer, using only facts from the profile")
-    skills: list[Trimmed] = Field(
-        min_length=1, description="Skills from the profile only, the ones the offer asks for first"
+    summary: Trimmed = Field(
+        description=f"2–3 sentences, at most {MAX_SUMMARY_WORDS} words, using only facts from the profile: "
+        "what the candidate does, in which stack, and their strongest concrete result or project"
     )
-    experience: list[ExperienceItem] = Field(
-        description="Every job from the profile, by id. Printed in the profile's (chronological) order."
+    skills: list[SkillGroup] = Field(
+        min_length=1,
+        description="Profile skills only, in groups (e.g. Languages, Frameworks, Databases, Tools); "
+        "the groups and skills the offer asks for first",
     )
+    experience: list[ExperienceItem] = Field(description="Every job from the profile, by id. Printed newest first.")
     projects: list[ProjectItem] = Field(
         default_factory=list,
         description="The profile projects most relevant to the offer, by id, in the order to print them. May be empty.",
@@ -71,6 +112,13 @@ class TailoredCv(Model):
     languages: Omittable[list[LanguageText]] = Field(
         default=None, description=f"Name and level of each profile language, same order and count. {TRANSLATION_NOTE}"
     )
+    consent: Omittable[Trimmed] = Field(
+        default=None,
+        description="Data-processing consent printed at the bottom. If the offer gives a clause, copy it word for "
+        "word. Otherwise, only for an employer in Poland: 'Wyrażam zgodę na przetwarzanie moich danych osobowych "
+        "przez [company] na potrzeby obecnej i przyszłych rekrutacji.' (translated for an English CV). "
+        "Leave out in every other case.",
+    )
 
 
 @dataclass(frozen=True)
@@ -81,11 +129,12 @@ class CvContent:
     basics: Basics
     headline: str
     summary: str
-    skills: list[str]
+    skills: list[SkillGroup]
     experience: list[Experience]
     projects: list[Project]
     education: list[Education]
     languages: list[Language]
+    consent: str | None
 
 
 class HasHighlights(Protocol):
@@ -145,13 +194,45 @@ def check_translations(profile: Profile, cv: TailoredCv, problems: list[str]) ->
         problems.append(f"languages: {len(cv.languages)} entries, the profile has {len(profile.languages)}")
 
 
+def profile_texts(value: object) -> Iterator[str]:
+    """Every string in the profile, at any depth."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from profile_texts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from profile_texts(item)
+
+
+def check_wording(profile: Profile, cv: TailoredCv, problems: list[str]) -> None:
+    """Short summary, no buzzwords, and no numbers the profile does not have."""
+    words = len(cv.summary.split())
+    if words > MAX_SUMMARY_WORDS:
+        problems.append(f"summary: {words} words, allowed at most {MAX_SUMMARY_WORDS}")
+    texts: list[tuple[str, str]] = [("headline", cv.headline), ("summary", cv.summary)]
+    for section, items in (("experience", cv.experience), ("projects", cv.projects)):
+        texts.extend((f'{section} "{item.id}"', text) for item in items for text in item.highlights)
+    texts.extend((f'projects "{item.id}"', item.description) for item in cv.projects if item.description)
+    known_numbers = {n for text in profile_texts(profile.model_dump(mode="json")) for n in NUMBER_RE.findall(text)}
+    for where, text in texts:
+        lower = text.lower()
+        for phrase in GENERIC_PHRASES:
+            if phrase in lower:
+                problems.append(f'{where}: "{phrase}" sounds like generic AI text; say what was done instead')
+        for number in NUMBER_RE.findall(text):
+            if number not in known_numbers:
+                problems.append(f"{where}: the number {number} is not in the profile; never add numbers")
+
+
 def validate_tailored(profile: Profile, cv: TailoredCv) -> list[str]:
     """Every way the CV breaks the profile rules; empty = valid."""
     problems: list[str] = []
     known = {skill_key(s) for s in profile.skills}
     used: set[str] = set()
     unknown_skill = False
-    for skill in cv.skills:
+    for skill in (s for group in cv.skills for s in group.skills):
         key = skill_key(skill)
         if key not in known:
             problems.append(f'skills: "{skill}" is not in the profile')
@@ -164,11 +245,12 @@ def validate_tailored(profile: Profile, cv: TailoredCv) -> list[str]:
     check_items("experience", profile.experience, cv.experience, problems)
     check_items("projects", profile.projects, cv.projects, problems)
     check_translations(profile, cv, problems)
+    check_wording(profile, cv, problems)
     return problems
 
 
 def apply_tailored(profile: Profile, cv: TailoredCv) -> CvContent:
-    """Applies a validated CV to the profile: profile spelling of skills, experience in profile order,
+    """Applies a validated CV to the profile: profile spelling of skills, experience and education newest first,
     translated texts where the CV gives them."""
     spelling = {skill_key(s): s for s in profile.skills}
     chosen_jobs = {item.id: item for item in cv.experience}
@@ -215,9 +297,23 @@ def apply_tailored(profile: Profile, cv: TailoredCv) -> CvContent:
         basics=profile.basics,
         headline=cv.headline,
         summary=cv.summary,
-        skills=[spelling.get(skill_key(s), s) for s in cv.skills],
-        experience=experience,
+        skills=[
+            SkillGroup(name=group.name, skills=[spelling.get(skill_key(s), s) for s in group.skills])
+            for group in cv.skills
+        ],
+        experience=newest_first(experience),
         projects=chosen_projects,
-        education=education,
+        education=newest_first(education),
         languages=languages,
+        consent=cv.consent,
     )
+
+
+class Dated(Protocol):
+    @property
+    def start(self) -> str: ...
+
+
+def newest_first[D: Dated](items: list[D]) -> list[D]:
+    """By start month, newest first; equal starts keep the profile order."""
+    return sorted(items, key=lambda item: item.start, reverse=True)

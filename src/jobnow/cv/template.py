@@ -1,5 +1,5 @@
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -57,6 +57,7 @@ h2 {{ font-size: 11pt; font-weight: 600; margin: 11pt 0 4pt; padding-bottom: 2pt
 .when {{ color: #555; white-space: nowrap; }}
 ul {{ padding-left: 13pt; margin-top: 2pt; }}
 li + li {{ margin-top: 1pt; }}
+.consent {{ color: #555; font-size: 8pt; margin-top: 12pt; }}
 """  # noqa: E501 (byte for byte the CSS of the Node version)
 """Layout A: one column, black text, gray secondary text and rules, nothing else."""
 
@@ -78,12 +79,8 @@ def month_year(year_month: str) -> str:
     return f"{year_month[5:7]}.{year_month[0:4]}"
 
 
-def year(year_month: str) -> str:
-    return year_month[0:4]
-
-
-def date_range(start: str, end: str | None, fmt: Callable[[str], str], present: str) -> str:
-    return f"{fmt(start)}{DATE_RANGE}{present if end is None else fmt(end)}"
+def date_range(start: str, end: str | None, present: str) -> str:
+    return f"{month_year(start)}{DATE_RANGE}{present if end is None else month_year(end)}"
 
 
 def link(href: str, text: str) -> str:
@@ -121,17 +118,22 @@ def render_cv_html(cv: CvContent) -> str:
         *(link(item.url, display_url(item.url)) for item in basics.links),
     ]
 
-    def dates(start: str, end: str | None, fmt: Callable[[str], str]) -> str:
-        return escape_html(date_range(start, end, fmt, label["present"]))
+    def dates(start: str, end: str | None) -> str:
+        return escape_html(date_range(start, end, label["present"]))
 
     sections = [
         section(label["summary"], f"<p>{escape_html(cv.summary)}</p>"),
-        section(label["skills"], inline_list([escape_html(s) for s in cv.skills])),
+        section(
+            label["skills"],
+            "\n".join(
+                f"<p><strong>{escape_html(g.name)}:</strong> {escape_html(', '.join(g.skills))}</p>" for g in cv.skills
+            ),
+        ),
     ]
     if cv.experience:
         items = [
             f'<div class="item">'
-            f"{row(job.role, [job.company, job.location], dates(job.start, job.end, month_year))}"
+            f"{row(job.role, [job.company, job.location], dates(job.start, job.end))}"
             f"{bullets(job.highlights)}</div>"
             for job in cv.experience
         ]
@@ -146,7 +148,7 @@ def render_cv_html(cv: CvContent) -> str:
         sections.append(section(label["projects"], "\n".join(items)))
     if cv.education:
         items = [
-            f'<div class="item">{row(e.institution, [e.degree, e.field], dates(e.start, e.end, year))}</div>'
+            f'<div class="item">{row(e.institution, [e.degree, e.field], dates(e.start, e.end))}</div>'
             for e in cv.education
         ]
         sections.append(section(label["education"], "\n".join(items)))
@@ -156,6 +158,9 @@ def render_cv_html(cv: CvContent) -> str:
                 label["languages"], inline_list([escape_html(f"{lang.name} ({lang.level})") for lang in cv.languages])
             )
         )
+
+    if cv.consent:
+        sections.append(f'<p class="consent">{escape_html(cv.consent)}</p>')
 
     body = "\n".join(sections)
     return f"""<!DOCTYPE html>

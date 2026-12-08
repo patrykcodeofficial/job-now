@@ -74,7 +74,7 @@ def tailored_cv_input() -> dict[str, Any]:
         "language": "pl",
         "headline": "Frontend Developer (React, TypeScript)",
         "summary": "Frontend developer z doświadczeniem w React i TypeScript.",
-        "skills": ["react", "TypeScript", "Node.js"],
+        "skills": [{"name": "Frontend", "skills": ["react", "TypeScript"]}, {"name": "Backend", "skills": ["Node.js"]}],
         "experience": [
             {"id": "example-labs", "highlights": ["Komponenty React w bibliotece UI dla 4 produktów."]},
             {
