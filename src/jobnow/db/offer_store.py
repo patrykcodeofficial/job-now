@@ -133,6 +133,12 @@ class OfferStore:
     remove: Callable[[Iterable[int]], int]
     """Deletes offers by id; returns how many were deleted."""
     ids: Callable[[], set[int]]
+    mark_expired: Callable[[int, str], None]
+    """Deletes the offer (if stored) and remembers its id as expired (id, at), so syncs stop downloading its page."""
+    expired_ids: Callable[[], set[int]]
+    """Ids remembered by mark_expired."""
+    forget_expired: Callable[[Iterable[int]], int]
+    """Forgets expired ids (e.g. gone from the sitemap); returns how many were forgotten."""
     count: Callable[[], int]
     get_meta: Callable[[str], str | None]
     set_meta: Callable[[str, str], None]
@@ -236,6 +242,28 @@ def create_offer_store(path: str | Path) -> OfferStore:
     def ids() -> set[int]:
         return {int(r["id"]) for r in query("SELECT id FROM offers")}
 
+    def mark_expired(offer_id: int, at: str) -> None:
+        def mark() -> None:
+            conn.execute("DELETE FROM offers WHERE id = ?", (offer_id,))
+            conn.execute(
+                "INSERT INTO expired_offers (id, expired_at) VALUES (?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET expired_at = excluded.expired_at",
+                (offer_id, at),
+            )
+
+        transaction(mark)
+
+    def expired_ids() -> set[int]:
+        return {int(r["id"]) for r in query("SELECT id FROM expired_offers")}
+
+    def forget_expired(offer_ids: Iterable[int]) -> int:
+        ids = list(offer_ids)
+
+        def delete_all() -> int:
+            return sum(conn.execute("DELETE FROM expired_offers WHERE id = ?", (i,)).rowcount for i in ids)
+
+        return transaction(delete_all)
+
     def count() -> int:
         return int(query("SELECT COUNT(*) AS n FROM offers")[0]["n"])
 
@@ -279,6 +307,9 @@ def create_offer_store(path: str | Path) -> OfferStore:
         candidates=candidates,
         remove=remove,
         ids=ids,
+        mark_expired=mark_expired,
+        expired_ids=expired_ids,
+        forget_expired=forget_expired,
         count=count,
         get_meta=get_meta,
         set_meta=set_meta,

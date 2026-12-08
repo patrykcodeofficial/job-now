@@ -169,11 +169,11 @@ The sync loop starts with the server. Each pass:
 
 1. Downloads the sitemap (`/sitemap.xml` → `/sitemap/jobs/N.xml`): the full list of offers.
 2. Removes offers that are no longer in the sitemap. Safety guard: if the sitemap has less than half of the stored offers, nothing is removed.
-3. Downloads pages of new offers (newest first), at most `MAX_PAGES_PER_PASS` per pass, one every `PAGE_DELAY_MS`. Details come from the page's Next.js data, or from JSON-LD when that is missing. Expired offers and 404s are removed.
+3. Downloads pages of new offers (newest first), at most `MAX_PAGES_PER_PASS` per pass, one every `PAGE_DELAY_MS`. Details come from the page's Next.js data, or from JSON-LD when that is missing. Expired offers and 404s are removed and remembered, so later passes don't download them again while the sitemap still lists them.
 
 While pages are left, the next pass starts after 30 s; once everything is fetched, after `SYNC_INTERVAL_HOURS`. Short passes reread the sitemap often, so a new offer jumps the queue even during the first, hours-long download.
 
-- **New offers only:** stored offers are not refetched when their sitemap `lastmod` changes. Eldorado bumps that date almost daily for most offers without changing the page.
+- **New offers only:** stored offers are not refetched when their sitemap `lastmod` changes. Eldorado bumps that date almost daily for most offers without changing the page. Offers found expired are not refetched either: they are skipped until they leave the sitemap.
 - **Stop and resume:** a sync can be stopped at any time; the next one continues where it left off.
 - **Several processes:** they can share one database. A lock in SQLite makes sure only one syncs.
 - **Polite crawling:** on 429 the server waits (`Retry-After` or `RETRY_BACKOFF_MS`), sends its own User-Agent and never visits `/redirect/` or `/api/` (disallowed in their robots.txt).

@@ -42,6 +42,14 @@ MIGRATIONS: Final[tuple[str, ...]] = (
       expires_at INTEGER NOT NULL
     );
     """,
+    # v2: offers whose page said expired (or 404/410) while the sitemap still lists them.
+    # Later passes skip them instead of downloading the same pages again on every pass.
+    """
+    CREATE TABLE expired_offers (
+      id         INTEGER PRIMARY KEY,
+      expired_at TEXT    NOT NULL
+    );
+    """,
 )
 """Schema history. Step N brings the database from version N to N + 1 (version = PRAGMA user_version).
 Only ever APPEND steps: existing databases have already run the old ones."""

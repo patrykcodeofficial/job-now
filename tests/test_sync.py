@@ -20,6 +20,7 @@ ALLEGRO = SitemapEntry(
     id=495509, url=f"{BASE}/praca/495509-junior-frontend-engineer-react-allegro", lastmod="2026-12-04"
 )
 ITMATCH = SitemapEntry(id=382232, url=f"{BASE}/praca/382232-react-native-fe-developer-it-match", lastmod="2026-12-05")
+GONE = SitemapEntry(id=111, url=f"{BASE}/praca/111-gone", lastmod="2026-12-05")  # no page -> 404
 PAGES = {
     ALLEGRO.url: fixture("offer-page-allegro.html"),
     ITMATCH.url: fixture("offer-page-no-salary.html"),
@@ -144,6 +145,29 @@ async def test_first_run_downloads_all_sitemap_offers(store: OfferStore) -> None
     assert store.get_meta(META_LAST_COMPLETED_AT) == "2026-12-07T12:00:00.000Z"
 
 
+async def test_remembers_expired_and_gone_offers_and_does_not_download_them_again(store: OfferStore) -> None:
+    logs: list[str] = []
+    expired_page = PAGES[ALLEGRO.url].replace('isExpired\\":false', 'isExpired\\":true')
+    fetch = FakeFetch([ALLEGRO, ITMATCH, GONE])
+
+    async def pages(url: str) -> str:
+        return expired_page if url == ALLEGRO.url else await fetch(url)
+
+    deps = SyncDeps(store=store, fetch_text=pages, sleep=no_sleep, log=logs.append, now=now, owner="me")
+    first = as_pass(await run_sync(deps, SYNC_OPTIONS, asyncio.Event()))
+    assert (first.to_fetch, first.crawl.saved, first.crawl.removed) == (3, 1, 2)
+    assert store.expired_ids() == {ALLEGRO.id, GONE.id}
+
+    fetch.calls.clear()
+    second = as_pass(await run_sync(deps, SYNC_OPTIONS, asyncio.Event()))
+    assert (second.to_fetch, second.crawl.saved, second.crawl.removed) == (0, 0, 0)
+    assert [url for url in fetch.calls if "/praca/" in url] == []
+    assert "sitemap: 3 offers, removed 0, expired skipped 2, to fetch 0 (this pass 0)" in logs
+
+    await sync(store, FakeFetch([ITMATCH, GONE]))
+    assert store.expired_ids() == {GONE.id}  # gone from the sitemap -> forgotten
+
+
 async def test_next_run_fetches_only_new_offers_and_removes_missing_ones(store: OfferStore) -> None:
     store.upsert(stored_offer(ALLEGRO.id, "2026-12-01"))  # stored; lastmod changed -> still not refetched
     store.upsert(stored_offer(111, "2026-12-01"))  # gone from sitemap -> removed
@@ -243,6 +267,7 @@ async def test_removes_offers_whose_page_is_gone(store: OfferStore) -> None:
 
     assert (await crawl(store, fetch)).removed == 1
     assert store.get(ALLEGRO.id) is None
+    assert store.expired_ids() == {ALLEGRO.id}
 
 
 async def test_does_not_retry_parse_errors(store: OfferStore) -> None:

@@ -13,7 +13,7 @@ from jobnow.sources.eldorado.offer_page import parse_offer_page
 from jobnow.sources.eldorado.sitemap import SitemapEntry
 from jobnow.util.log import Log
 from jobnow.util.sleep import Sleep
-from jobnow.util.time import Now
+from jobnow.util.time import Now, iso_timestamp
 
 GONE_STATUSES: Final = frozenset({404, 410})
 
@@ -62,7 +62,7 @@ async def crawl_one(entry: SitemapEntry, deps: CrawlDeps, options: CrawlOptions,
         try:
             offer = parse_offer_page(await deps.fetch_text(entry.url), entry, deps.now())
             if offer.is_expired:
-                deps.store.remove([entry.id])
+                deps.store.mark_expired(entry.id, iso_timestamp(deps.now()))
                 return "removed"
             deps.store.upsert(offer)
             return "saved"
@@ -70,7 +70,7 @@ async def crawl_one(entry: SitemapEntry, deps: CrawlDeps, options: CrawlOptions,
             if stop.is_set():
                 return "stopped"
             if isinstance(error, HttpError) and error.status in GONE_STATUSES:
-                deps.store.remove([entry.id])
+                deps.store.mark_expired(entry.id, iso_timestamp(deps.now()))
                 return "removed"
             if is_retryable(error) and attempt < options.max_retries:
                 retry_after = error.retry_after_ms if isinstance(error, HttpError) else None

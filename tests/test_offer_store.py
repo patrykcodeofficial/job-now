@@ -44,6 +44,19 @@ def test_removes_offers_and_lists_stored_ids(store: OfferStore) -> None:
     assert store.ids() == {2}
 
 
+def test_marks_offers_expired_deleting_a_stored_one_and_forgets_them(store: OfferStore) -> None:
+    store.upsert(make_offer(id=1))
+
+    store.mark_expired(1, "2026-12-08T10:00:00.000Z")
+    store.mark_expired(7, "2026-12-08T10:00:00.000Z")
+    store.mark_expired(7, "2026-12-09T10:00:00.000Z")  # again: still one entry
+
+    assert store.ids() == set()
+    assert store.expired_ids() == {1, 7}
+    assert store.forget_expired([7, 999]) == 1
+    assert store.expired_ids() == {1}
+
+
 def test_lists_filtered_non_expired_candidates_newest_first(store: OfferStore) -> None:
     store.upsert(make_offer(id=1, keywords=["Java"], posted_at="2026-12-01T10:00:00.000Z"))
     store.upsert(make_offer(id=2, posted_at=None))

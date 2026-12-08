@@ -74,16 +74,18 @@ async def run_sync(deps: SyncDeps, options: SyncOptions, stop: asyncio.Event) ->
 
     try:
         entries = await fetch_sitemap_entries(options.sitemap_url, deps.fetch_text)
-        diff = diff_sitemap(entries, store.ids(), options.min_sitemap_ratio)
+        diff = diff_sitemap(entries, store.ids(), store.expired_ids(), options.min_sitemap_ratio)
         if not diff.removal_allowed:
             log(f"sitemap has only {len(entries)} offers vs {store.count()} stored; removals skipped")
         removed = store.remove(diff.to_remove)
+        store.forget_expired(diff.to_forget)
         store.set_meta(META_LAST_SITEMAP_AT, iso_timestamp(now()))
         store.set_meta(META_SITEMAP_OFFERS, str(len(entries)))
         batch = diff.to_fetch[: options.max_pages_per_pass]
         remaining = len(diff.to_fetch) - len(batch)
         log(
-            f"sitemap: {len(entries)} offers, removed {removed}, to fetch {len(diff.to_fetch)} (this pass {len(batch)})"
+            f"sitemap: {len(entries)} offers, removed {removed}, expired skipped {diff.skipped_expired}, "
+            f"to fetch {len(diff.to_fetch)} (this pass {len(batch)})"
         )
 
         crawl_deps = CrawlDeps(
