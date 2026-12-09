@@ -1,4 +1,4 @@
-# jobnow-python
+# jobnow
 
 An MCP server (stdio) and a small REST API for searching IT jobs in Poland. For personal use.
 
