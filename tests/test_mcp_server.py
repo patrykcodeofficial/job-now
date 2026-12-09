@@ -175,3 +175,30 @@ async def test_unexpected_errors_are_logged_and_reported(store: OfferStore, logs
         assert result.is_error
         assert text(result) == "broken failed: boom"
         assert logs[0].startswith("broken failed: Traceback")
+
+
+async def test_mcp_app_resource_and_tool_meta(store: OfferStore, logs: list[str]) -> None:
+    from mcp.types import TextResourceContents
+
+    from jobnow.ui.offers_app import OFFERS_APP_MIME_TYPE, OFFERS_APP_URI
+
+    async with connect(store, logs) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        assert tools["search_jobs"].meta == {
+            "ui": {"resourceUri": OFFERS_APP_URI},
+            "ui/resourceUri": OFFERS_APP_URI,
+        }
+
+        listed = await client.list_resources()
+        app_res = next((r for r in listed.resources if r.uri == OFFERS_APP_URI), None)
+        assert app_res is not None
+        assert app_res.mime_type == OFFERS_APP_MIME_TYPE
+        assert app_res.meta == {"ui": {"prefersBorder": False}}
+
+        read = await client.read_resource(OFFERS_APP_URI)
+        assert len(read.contents) == 1
+        content = read.contents[0]
+        assert isinstance(content, TextResourceContents)
+        assert content.mime_type == OFFERS_APP_MIME_TYPE
+        assert "<!doctype html>" in content.text
+        assert "ui/initialize" in content.text

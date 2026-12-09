@@ -1,3 +1,4 @@
+import asyncio
 import traceback
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -5,12 +6,19 @@ from typing import Any
 
 import mcp.types as types
 from mcp.server import Server, ServerRequestContext
+from mcp.shared.exceptions import MCPError
 from pydantic import ValidationError
 
 from jobnow.db.offer_store import to_json
 from jobnow.errors import UserError
 from jobnow.model import Model, format_validation_error
 from jobnow.tools.schema import tool_schema
+from jobnow.ui.offers_app import (
+    OFFERS_APP_MIME_TYPE,
+    OFFERS_APP_RESOURCE_META,
+    OFFERS_APP_URI,
+    load_offers_app_html,
+)
 from jobnow.util.log import Log
 
 EMPTY_INPUT_SCHEMA: dict[str, Any] = {"type": "object", "properties": {}}
@@ -45,6 +53,7 @@ class ToolSpec:
     annotations: types.ToolAnnotations
     run: Callable[[dict[str, Any]], Awaitable[Model]]
     """Validates its own arguments. Raises UserError for problems the client should fix."""
+    meta: dict[str, Any] | None = None
 
 
 def to_tool(spec: ToolSpec) -> types.Tool:
@@ -55,6 +64,7 @@ def to_tool(spec: ToolSpec) -> types.Tool:
         input_schema=tool_schema(spec.input_model, "input") if spec.input_model else EMPTY_INPUT_SCHEMA,
         output_schema=tool_schema(spec.output_model, "output"),
         annotations=spec.annotations,
+        meta=spec.meta,
     )
 
 
@@ -94,4 +104,42 @@ def create_mcp_server(name: str, version: str, specs: Sequence[ToolSpec], log: L
         data: dict[str, Any] = result.model_dump(mode="json")
         return types.CallToolResult(content=[types.TextContent(text=to_json(data))], structured_content=data)
 
-    return Server(name, version=version, on_list_tools=list_tools, on_call_tool=call_tool)
+    offers_app_resource = types.Resource(
+        name="JobNow Offers",
+        title="JobNow Offers",
+        uri=OFFERS_APP_URI,
+        description="Interactive MCP App card list for search_jobs and match_jobs results.",
+        mime_type=OFFERS_APP_MIME_TYPE,
+        meta=OFFERS_APP_RESOURCE_META,
+    )
+
+    async def list_resources(
+        _ctx: ServerRequestContext[Any], _params: types.PaginatedRequestParams | None
+    ) -> types.ListResourcesResult:
+        return types.ListResourcesResult(resources=[offers_app_resource])
+
+    async def read_resource(
+        _ctx: ServerRequestContext[Any], params: types.ReadResourceRequestParams
+    ) -> types.ReadResourceResult:
+        if params.uri != OFFERS_APP_URI:
+            raise MCPError(types.INVALID_PARAMS, f"Unknown resource URI: {params.uri}")
+        html = await asyncio.to_thread(load_offers_app_html)
+        return types.ReadResourceResult(
+            contents=[
+                types.TextResourceContents(
+                    uri=OFFERS_APP_URI,
+                    mime_type=OFFERS_APP_MIME_TYPE,
+                    meta=OFFERS_APP_RESOURCE_META,
+                    text=html,
+                )
+            ]
+        )
+
+    return Server(
+        name,
+        version=version,
+        on_list_tools=list_tools,
+        on_call_tool=call_tool,
+        on_list_resources=list_resources,
+        on_read_resource=read_resource,
+    )

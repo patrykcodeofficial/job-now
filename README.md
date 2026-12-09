@@ -1,12 +1,25 @@
 # jobnow
 
-An MCP server (stdio) and a small REST API for searching IT jobs in Poland. For personal use.
+[![CI](https://github.com/patrykcodeofficial/job-now/actions/workflows/ci.yml/badge.svg)](https://github.com/patrykcodeofficial/job-now/actions/workflows/ci.yml)
+
+An MCP server (stdio), interactive **MCP App** ([SEP-1865](https://github.com/modelcontextprotocol/ext-apps)), and REST API for searching 16k+ IT jobs in Poland.
 
 The server keeps a local copy of the offers from [czyjesteldorado.pl](https://czyjesteldorado.pl) in SQLite and refreshes it in the background. Searches read only from that database, so they send no requests to the network.
 
 It also helps with applying. It ranks offers by how well they match your profile, and turns a CV that an AI client tailored to one offer into a one-page PDF, checking in code that nothing was added to the profile. It remembers where you have already applied, so `match_jobs` stops suggesting those offers.
 
-The CV text is written by the AI client you connect over MCP (for example Google Antigravity or Claude Code). The server itself calls no LLM API.
+The CV text is written by the AI client you connect over MCP (for example Claude Desktop, Claude Code, or Google Antigravity). The server itself calls no LLM API. For interactive browser-based CV editing, live Gemini streaming, and PDF export, see the companion web app **[cvforge](https://cv.agreeablesky-03c23a1f.polandcentral.azurecontainerapps.io)**.
+
+![JobNow MCP App demo in Claude Desktop](docs/mcp-claude.gif)
+
+## Interactive MCP App UI
+
+`search_jobs` and `match_jobs` ship a self-contained **MCP App** (`ui://jobnow/offers-list.html`, MIME `text/html;profile=mcp-app`) rendered directly inline inside MCP Apps-capable clients such as **Claude Desktop** and **Google Antigravity**:
+
+- Compact summary bar (`Showing X of Y offers`, indexed DB count, quick `All` / `Remote` filter chips, and `Show more` pagination).
+- Offer cards with salary ranges, work mode, seniority, source tag, and (for `match_jobs`) match `%` badge with matched and missing skill pills.
+- Click any offer to lazily fetch its full formatted description via `get_job`, open the source listing (`Open ↗`), request a tailored 1-page ATS CV (`Tailor CV`), or record an application via `mark_applied`.
+- Automatically adapts to the host's light/dark theme variables with zero external network or CDN requests.
 
 ## Tools
 

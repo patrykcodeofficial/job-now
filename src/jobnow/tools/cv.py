@@ -10,6 +10,7 @@ from jobnow.cv.types import MatchJobsParams, MatchJobsResult, RenderCvResult
 from jobnow.model import Model
 from jobnow.tools.jobs import READ_ONLY
 from jobnow.tools.registry import ToolSpec, parse_input
+from jobnow.ui.offers_app import OFFERS_APP_TOOL_META
 
 
 def match_jobs_tool(match_jobs: MatchJobs, read_profile: ReadProfile) -> ToolSpec:
@@ -27,6 +28,7 @@ def match_jobs_tool(match_jobs: MatchJobs, read_profile: ReadProfile) -> ToolSpe
         output_model=MatchJobsResult,
         annotations=READ_ONLY,
         run=run,
+        meta=OFFERS_APP_TOOL_META,
     )
 
 

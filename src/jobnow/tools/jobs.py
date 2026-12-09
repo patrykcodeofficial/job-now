@@ -8,6 +8,7 @@ from jobnow.jobs.search import SearchJobs
 from jobnow.jobs.types import GetJobParams, JobDetails, SearchJobsParams, SearchJobsResult
 from jobnow.model import Model
 from jobnow.tools.registry import ToolSpec, parse_input
+from jobnow.ui.offers_app import OFFERS_APP_TOOL_META
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
@@ -24,6 +25,7 @@ def search_jobs_tool(search_jobs: SearchJobs) -> ToolSpec:
         output_model=SearchJobsResult,
         annotations=READ_ONLY,
         run=run,
+        meta=OFFERS_APP_TOOL_META,
     )
 
 
