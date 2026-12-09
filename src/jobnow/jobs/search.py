@@ -52,7 +52,16 @@ def create_job_search(store: OfferStore) -> SearchJobs:
     """Searches the local copy of offers (filled by the sync loop)."""
 
     def search_jobs(params: SearchJobsParams) -> SearchJobsResult:
-        page = store.search(to_offer_filter(params), params.limit, params.offset)
+        offer_filter = to_offer_filter(params)
+        if params.keyword is not None and not offer_filter.terms:
+            return SearchJobsResult(
+                jobs=[],
+                shown=0,
+                offset=params.offset,
+                total=0,
+                database=database_status(store),
+            )
+        page = store.search(offer_filter, params.limit, params.offset)
         return SearchJobsResult(
             jobs=[to_summary(offer) for offer in page.offers],
             shown=len(page.offers),

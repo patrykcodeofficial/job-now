@@ -20,7 +20,7 @@ def create_mark_applied(store: OfferStore, applications: ApplicationStore, now: 
             return MarkAppliedResult(**dict(existing), already_marked=True)
 
         offer = store.get(offer_id)
-        if offer is None:
+        if offer is None or offer.is_expired:
             raise NotFoundError(
                 f"Offer {offer_id} not found in the local database: check the id (from search_jobs, match_jobs "
                 "or get_job). Expired offers are deleted by the sync and cannot be marked."

@@ -83,7 +83,15 @@ DESCRIPTION_SECTIONS: Final[tuple[tuple[str, str | None], ...]] = (
 
 def extract_flight_payload(html: str) -> str:
     """Joins Next.js flight chunks (self.__next_f.push([1,"..."])) into one decoded string."""
-    return "".join(json.loads(m.group(1)) for m in FLIGHT_CHUNK_RE.finditer(html))
+    parts: list[str] = []
+    for match in FLIGHT_CHUNK_RE.finditer(html):
+        try:
+            decoded = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(decoded, str):
+            parts.append(decoded)
+    return "".join(parts)
 
 
 def slice_balanced_object(text: str, start: int) -> str | None:
@@ -117,8 +125,42 @@ def utf8_length(char: str) -> int:
     return 1 if code_point < 0x80 else 2 if code_point < 0x800 else 3 if code_point < 0x10000 else 4
 
 
+_FLIGHT_TEXT_HEADER_RE = re.compile(r"([0-9a-zA-Z_-]+):T([0-9a-f]+),")
+
+
+def _index_flight_text_rows(payload: str) -> dict[str, str]:
+    """Walk RSC flight rows sequentially so byte-framed :T rows without trailing newlines are never missed."""
+    rows: dict[str, str] = {}
+    pos = 0
+    length = len(payload)
+    while pos < length:
+        if payload[pos] == "\n":
+            pos += 1
+            continue
+        header = _FLIGHT_TEXT_HEADER_RE.match(payload, pos)
+        if header is not None:
+            row_id = header.group(1)
+            byte_length = int(header.group(2), 16)
+            start = end = header.end()
+            consumed = 0
+            while consumed < byte_length and end < length:
+                consumed += utf8_length(payload[end])
+                end += 1
+            rows.setdefault(row_id, payload[start:end])
+            pos = end
+            continue
+        next_nl = payload.find("\n", pos)
+        if next_nl == -1:
+            break
+        pos = next_nl + 1
+    return rows
+
+
 def flight_text_row(payload: str, row_id: str) -> str | None:
     """Text row `<id>:T<hex UTF-8 byte length>,<text>` of the flight payload."""
+    indexed = _index_flight_text_rows(payload).get(row_id)
+    if indexed is not None:
+        return indexed
     header = re.search(rf"(?:^|\n){re.escape(row_id)}:T([0-9a-f]+),", payload)
     if header is None:
         return None
@@ -155,7 +197,7 @@ def extract_page_job(html: str) -> PageJob | None:
         return None
     try:
         job = PageJob.model_validate(parse_json(object_text), strict=True)  # strict like zod: no "7" for 7
-    except ValidationError:
+    except (json.JSONDecodeError, ValidationError):
         return None
     if job.description is None:
         return job
@@ -233,6 +275,15 @@ def lower(value: str | None) -> str | None:
     return value.lower() if value else None
 
 
+def _safe_epoch_iso(epoch_seconds: float | None) -> str | None:
+    if epoch_seconds is None:
+        return None
+    try:
+        return iso_timestamp(datetime.fromtimestamp(epoch_seconds, UTC))
+    except (OSError, OverflowError, ValueError):
+        return None
+
+
 def from_page_job(job: PageJob, entry: SitemapEntry, fetched_at: str) -> Offer:
     salaries = [
         Salary(
@@ -261,7 +312,7 @@ def from_page_job(job: PageJob, entry: SitemapEntry, fetched_at: str) -> Offer:
         roles=job.roles,
         categories=job.categories,
         salaries=salaries,
-        posted_at=None if job.posted_at is None else iso_timestamp(datetime.fromtimestamp(job.posted_at, UTC)),
+        posted_at=_safe_epoch_iso(job.posted_at),
         is_expired=job.is_expired,
         source=job.source,
         description=join_description(job.description),
@@ -300,7 +351,7 @@ def from_json_ld(ld: JsonLdJobPosting, entry: SitemapEntry, fetched_at: str) -> 
                     is_estimated=False,
                 )
             ]
-            if salary
+            if salary and (salary.value.min_value is not None or salary.value.max_value is not None)
             else []
         ),
         posted_at=ld.date_posted,

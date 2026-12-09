@@ -59,8 +59,14 @@ async def crawl_one(entry: SitemapEntry, deps: CrawlDeps, options: CrawlOptions,
         await deps.sleep(options.page_delay_ms, stop)
         if stop.is_set():
             return "stopped"
+        if deps.heartbeat is not None and not deps.heartbeat():
+            deps.log("crawl stopped: lock lost")
+            return "stopped"
         try:
             offer = parse_offer_page(await deps.fetch_text(entry.url), entry, deps.now())
+            if deps.heartbeat is not None and not deps.heartbeat():
+                deps.log("crawl stopped: lock lost")
+                return "stopped"
             if offer.is_expired:
                 deps.store.mark_expired(entry.id, iso_timestamp(deps.now()))
                 return "removed"
@@ -70,6 +76,9 @@ async def crawl_one(entry: SitemapEntry, deps: CrawlDeps, options: CrawlOptions,
             if stop.is_set():
                 return "stopped"
             if isinstance(error, HttpError) and error.status in GONE_STATUSES:
+                if deps.heartbeat is not None and not deps.heartbeat():
+                    deps.log("crawl stopped: lock lost")
+                    return "stopped"
                 deps.store.mark_expired(entry.id, iso_timestamp(deps.now()))
                 return "removed"
             if is_retryable(error) and attempt < options.max_retries:

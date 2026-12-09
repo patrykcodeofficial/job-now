@@ -20,6 +20,7 @@ from jobnow.db.offer_store import create_offer_store
 from jobnow.errors import NotFoundError, UserError
 from jobnow.http.fetch_text import create_fetch_text, create_http_client
 from jobnow.jobs.types import JobDetails, SearchJobsParams, SearchJobsResult
+from jobnow.model import PositiveSafeInt
 from jobnow.wiring import Services, create_services, start_sync
 
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
@@ -47,12 +48,20 @@ def create_app(services: Services, version: str = "0.0.0", lifespan: Lifespan | 
     async def user_error(_request: Request, error: UserError) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(error)})
 
+    @app.exception_handler(ValueError)
+    async def value_error(_request: Request, error: ValueError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(error)})
+
+    @app.exception_handler(RuntimeError)
+    async def runtime_error(_request: Request, error: RuntimeError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(error)})
+
     @app.get("/jobs", summary="Search IT jobs in Poland")
     def search_jobs(params: Annotated[SearchJobsParams, Query()]) -> SearchJobsResult:
         return services.search_jobs(params)
 
     @app.get("/jobs/{offer_id}", summary="Get IT job offer details")
-    def get_job(offer_id: int) -> JobDetails:
+    def get_job(offer_id: PositiveSafeInt) -> JobDetails:
         job = services.get_job(offer_id)
         if job is None:
             raise NotFoundError(f"Offer {offer_id} not found: it may have expired or not been synced yet.")

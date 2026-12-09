@@ -26,7 +26,7 @@ class SearchJobsParams(Model):
 
     keyword: Omittable[Keyword] = Field(
         default=None,
-        description="Whole words matched in title, company, technologies and roles, e.g. 'TypeScript', "
+        description="Whole words matched in title, company, technologies, roles and categories, e.g. 'TypeScript', "
         "'React Native', 'node.js'. All words must match. Omit to list newest offers.",
     )
     seniority: Omittable[Seniority] = Field(default=None, description="Seniority level")

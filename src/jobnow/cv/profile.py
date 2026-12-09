@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import AfterValidator, AnyUrl, EmailStr, Field, TypeAdapter, ValidationError
+from pydantic import AfterValidator, AnyHttpUrl, EmailStr, Field, TypeAdapter, ValidationError
 
 from jobnow.errors import UserError
 from jobnow.model import Model, NonEmpty, Omittable, format_validation_error
@@ -13,7 +13,7 @@ from jobnow.util.js_json import parse_json
 YEAR_MONTH_RE = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 """Used with fullmatch: Python's "$" also matches before a final newline and "\\d" also takes non-ASCII digits."""
 EXAMPLE_HINT = "Compare it with profile.example.json."
-URL_ADAPTER: TypeAdapter[AnyUrl] = TypeAdapter(AnyUrl)
+URL_ADAPTER: TypeAdapter[AnyHttpUrl] = TypeAdapter(AnyHttpUrl)
 
 
 def _year_month(value: str) -> str:

@@ -39,11 +39,20 @@ def create_match_jobs(store: OfferStore, applications: ApplicationStore) -> Matc
     Skips offers the user applied to, unless asked."""
 
     def match_jobs(profile: Profile, params: MatchJobsParams) -> MatchJobsResult:
+        offer_filter = to_offer_filter(params)
+        if params.keyword is not None and not offer_filter.terms:
+            return MatchJobsResult(
+                jobs=[],
+                shown=0,
+                offset=params.offset,
+                total=0,
+                database=database_status(store),
+            )
         applied = set() if params.include_applied else {a.offer_id for a in applications.list_all()}
         ranked: list[Ranked] = sorted(
             (
                 (candidate, match_skills(profile.skills, candidate.keywords))
-                for candidate in store.candidates(to_offer_filter(params))
+                for candidate in store.candidates(offer_filter)
                 if candidate.id not in applied
             ),
             key=cmp_to_key(compare_ranked),
@@ -51,7 +60,7 @@ def create_match_jobs(store: OfferStore, applications: ApplicationStore) -> Matc
         jobs: list[MatchedJob] = []
         for candidate, match in ranked[params.offset : params.offset + params.limit]:
             offer = store.get(candidate.id)
-            if offer is not None:  # None = removed by the sync meanwhile
+            if offer is not None and not offer.is_expired:  # None/expired = removed by sync meanwhile
                 jobs.append(MatchedJob(**dict(to_summary(offer)), match=match))
         return MatchJobsResult(
             jobs=jobs, shown=len(jobs), offset=params.offset, total=len(ranked), database=database_status(store)

@@ -92,8 +92,8 @@ async def run_sync(deps: SyncDeps, options: SyncOptions, stop: asyncio.Event) ->
             store=store, fetch_text=deps.fetch_text, sleep=deps.sleep, log=log, now=now, heartbeat=hold_lock
         )
         crawl = await crawl_offers(batch, crawl_deps, options.crawl, stop)
-        # "Completed" = the database caught up with the whole sitemap.
-        if not crawl.stopped and remaining == 0:
+        # "Completed" = the database caught up with the whole sitemap with zero failed pages.
+        if not crawl.stopped and remaining == 0 and crawl.failed == 0:
             store.set_meta(META_LAST_COMPLETED_AT, iso_timestamp(now()))
 
         return PassReport(
@@ -136,7 +136,7 @@ def start_sync_loop(
                 report = await run(stop_event)
                 if isinstance(report, LockedReport):
                     wait_ms = lock_retry_ms
-                elif report.status == "done" and report.remaining > 0:
+                elif report.status == "done" and (report.remaining > 0 or report.crawl.failed > 0):
                     wait_ms = backlog_pause_ms
             except Exception as error:
                 log(f"sync failed: {error}")

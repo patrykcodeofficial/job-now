@@ -165,10 +165,11 @@ def create_offer_store(path: str | Path) -> OfferStore:
             conn.execute(f"BEGIN {mode}")
             try:
                 result = fn()
+                conn.execute("COMMIT")
             except BaseException:
-                conn.execute("ROLLBACK")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
                 raise
-            conn.execute("COMMIT")
             return result
 
     def query(sql: str, params: Sequence[Param | None] = ()) -> list[sqlite3.Row]:

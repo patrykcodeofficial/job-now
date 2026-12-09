@@ -20,8 +20,16 @@ SERVER_NAME: Final = "jobnow-python"
 MINUTE_MS: Final = 60 * 1000
 HOUR_MS: Final = 60 * MINUTE_MS
 
-DATA_DIR: Final = Path(__file__).resolve().parents[2] / ".data"
-"""Personal data and the offer database: <repo>/.data, kept out of git."""
+
+def _default_data_dir() -> Path:
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "pyproject.toml").is_file():
+        return repo_root / ".data"
+    return Path.home() / ".jobnow"
+
+
+DATA_DIR: Final = _default_data_dir()
+"""Personal data and the offer database: <repo>/.data in checkouts, ~/.jobnow in installed wheels."""
 
 SITEMAP_PATH: Final = "/sitemap.xml"
 MIN_SITEMAP_RATIO: Final = 0.5

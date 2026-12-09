@@ -8,7 +8,7 @@ The server keeps a local copy of the offers from [czyjesteldorado.pl](https://cz
 
 It also helps with applying. It ranks offers by how well they match your profile, and turns a CV that an AI client tailored to one offer into a one-page PDF, checking in code that nothing was added to the profile. It remembers where you have already applied, so `match_jobs` stops suggesting those offers.
 
-The CV text is written by the AI client you connect over MCP (for example Claude Desktop, Claude Code, or Google Antigravity). The server itself calls no LLM API. For interactive browser-based CV editing, live Gemini streaming, and PDF export, see the companion web app **[cvforge](https://cv.agreeablesky-03c23a1f.polandcentral.azurecontainerapps.io)**.
+The CV text is written by the AI client you connect over MCP (for example Claude Desktop, Claude Code, or Google Antigravity). The server itself calls no LLM API. For interactive browser-based CV editing, high-reasoning LLM tailoring (Groq / NVIDIA / Gemini), and server-side PDF export, see the companion web app **[cvforge](https://cv.agreeablesky-03c23a1f.polandcentral.azurecontainerapps.io)**.
 
 ![JobNow MCP App demo in Claude Desktop](docs/mcp-claude.gif)
 
@@ -16,7 +16,7 @@ The CV text is written by the AI client you connect over MCP (for example Claude
 
 `search_jobs` and `match_jobs` ship a self-contained **MCP App** (`ui://jobnow/offers-list.html`, MIME `text/html;profile=mcp-app`) rendered directly inline inside MCP Apps-capable clients such as **Claude Desktop** and **Google Antigravity**:
 
-- Compact summary bar (`Showing X of Y offers`, indexed DB count, quick `All` / `Remote` filter chips, and `Show more` pagination).
+- Compact summary bar (`Showing X of Y offers`, indexed DB count, quick `All` / `Remote` filter chips, and `Show more` expansion within the returned page, 5 cards at a time).
 - Offer cards with salary ranges, work mode, seniority, source tag, and (for `match_jobs`) match `%` badge with matched and missing skill pills.
 - Click any offer to lazily fetch its full formatted description via `get_job`, open the source listing (`Open ↗`), request a tailored 1-page ATS CV (`Tailor CV`), or record an application via `mark_applied`.
 - Automatically adapts to the host's light/dark theme variables with zero external network or CDN requests.
@@ -37,12 +37,12 @@ The CV text is written by the AI client you connect over MCP (for example Claude
 
 | parameter | type | description |
 |---|---|---|
-| `keyword` | string 1–100, optional | whole words in the title, company, technologies and roles, e.g. `TypeScript`, `React Native`, `node.js`; every word must match; `java` does not match `javascript`; omit to list the newest offers |
+| `keyword` | string 1–100, optional | whole words in the title, company, technologies, roles and categories, e.g. `TypeScript`, `React Native`, `node.js`; every word must match; `java` does not match `javascript`; omit to list the newest offers |
 | `seniority` | `intern \| junior \| mid \| senior \| lead \| c_level`, optional | level |
 | `remote` | boolean, optional | `true` = remote work possible, `false` = hybrid/office only |
 | `city` | string, optional | city in Polish, e.g. `Wrocław`; case and Polish letters do not matter (`wroclaw` works) |
 | `contractType` | `b2b \| employment_contract \| mandate_contract \| internship \| agency_contract`, optional | contract type |
-| `minSalary` | number, optional | minimum monthly salary in PLN: the **lower** end of the range must reach it (for `contractType`, if given); hourly rates count ×160, daily ×20, yearly ÷12; offers without a PLN salary are excluded |
+| `minSalary` | positive integer, optional | minimum monthly salary in PLN: the **lower** end of the range must reach it (for `contractType`, if given); hourly rates count ×160, daily ×20, yearly ÷12; offers without a PLN salary are excluded |
 | `limit` | 1–50, default 20 | page size |
 | `offset` | ≥ 0, default 0 | pagination |
 
@@ -118,7 +118,7 @@ Write down everything you actually do and have done: skills, every position with
 
 - **May:** rewrite the headline and summary for the offer, put the skills the offer asks for first, choose and reword points, choose and order projects, write everything in the offer's language.
 - **May not:** `render_cv` rejects skills that are not in the profile, unknown position and project `id`s, a missing position, more points than the profile entry has, a summary over 80 words, common buzzwords (passionate, results-driven, skutecznie...) and any number that is not in the profile. It lists every problem at once, so the client can fix them in one go.
-- **Copied from the profile unchanged:** name, contact, positions, companies, dates, project names, descriptions and links, education and languages.
+- **Copied from the profile unchanged:** name, contact, positions, companies, dates, project names, links, and educational institutions. When translating into another language, the client may supply translated `location`, project `description`, `education` degree/field, and `languages` entries (validated for exact count and presence against the profile).
 
 Reworded points cannot be checked word for word. The rule "no new facts, numbers or technologies" is in the tool description and in the workflow.
 
@@ -130,6 +130,21 @@ The PDF is printed by an installed **Chrome or Edge** through Playwright (found 
 
 ## Connecting an MCP client
 
+### Claude Desktop
+
+Add the server to `claude_desktop_config.json` (on Windows `%APPDATA%\Claude\claude_desktop_config.json`, on macOS `~/Library/Application Support/Claude/claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "jobnow": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/job-now", "jobnow-mcp"]
+    }
+  }
+}
+```
+
 ### Google Antigravity
 
 Add the server to `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json` in a workspace):
@@ -138,12 +153,13 @@ Add the server to `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.jso
 {
   "mcpServers": {
     "jobnow-python": {
-      "command": "C:/path/to/jobnow-python/.venv/Scripts/jobnow-mcp.exe",
-      "env": { "SYNC_ENABLED": "true" }
+      "command": "C:/path/to/job-now/.venv/Scripts/jobnow-mcp.exe"
     }
   }
 }
 ```
+
+*(On macOS/Linux use `/path/to/job-now/.venv/bin/jobnow-mcp`, or `"command": "uv"` with `"args": ["run", "--directory", "/path/to/job-now", "jobnow-mcp"]`.)*
 
 Use the absolute path on your machine (that is why this file is not in the repository). `env` takes any variable from [Configuration](#configuration). Several clients can start the server at once; only one syncs.
 
@@ -152,7 +168,7 @@ Then run the workflow [`.agents/workflows/cv.md`](.agents/workflows/cv.md) as `/
 ### Claude Code
 
 ```bash
-claude mcp add jobnow-python -- uv run --directory /path/to/jobnow-python jobnow-mcp
+claude mcp add jobnow-python -- uv run --directory /path/to/job-now jobnow-mcp
 ```
 
 ## REST API
@@ -166,12 +182,12 @@ uv run jobnow-api
 | method | path | tool |
 |---|---|---|
 | GET | `/jobs` | `search_jobs` (query parameters) |
-| GET | `/jobs/{id}` | `get_job` |
+| GET | `/jobs/{offer_id}` | `get_job` |
 | GET | `/match` | `match_jobs` |
 | GET | `/profile` | `get_profile` |
 | POST | `/cv` | `render_cv` |
 | GET | `/applications` | `list_applications` |
-| POST | `/applications` | `mark_applied` |
+| POST | `/applications` | `mark_applied` (JSON body `{"offerId": <int>}`) |
 
 Interactive docs: `http://127.0.0.1:8000/docs`. It listens on localhost only by default. Do not expose it publicly: the profile is personal data, and serving the offers to others would republish the source's data.
 
@@ -249,8 +265,9 @@ Environment variables, all optional.
 | `APPLICATIONS_PATH` | `.data/applications.json` | offers you applied to |
 | `API_HOST` | `127.0.0.1` | REST API host |
 | `API_PORT` | `8000` | REST API port |
+| `JOBNOW_APP_HTML` | bundled | optional custom path to the self-contained MCP App HTML bundle |
 
-Paths default to `.data/` in the repository folder. Logs go to stderr, because stdout carries the MCP protocol.
+Paths default to `.data/` in a git checkout (or `~/.jobnow/` in installed wheels). Logs go to stderr, because stdout carries the MCP protocol.
 
 ## Changing the database schema
 
@@ -271,6 +288,7 @@ src/jobnow/
   model.py              base Pydantic model (camelCase JSON)
   errors.py             errors shown to the user / AI client
   tools/                MCP tool definitions and registry
+  ui/                   SEP-1865 MCP App HTML bundle and resource registration
   jobs/                 search_jobs, get_job, search tokens, salaries
   db/                   SQLite: offers, filters, meta, lock, migrations
   http/                 GET with timeout and Retry-After

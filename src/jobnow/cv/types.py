@@ -9,8 +9,10 @@ class MatchJobsParams(SearchJobsParams):
 
     keyword: Omittable[Keyword] = Field(
         default=None,
-        description="Whole words matched in title, company, technologies and roles, e.g. 'React', 'node.js'. "
-        "All words must match. Omit to rank all offers that pass the other filters.",
+        description=(
+            "Whole words matched in title, company, technologies, roles and categories, e.g. 'React', 'node.js'. "
+            "All words must match. Omit to rank all offers that pass the other filters."
+        ),
     )
     include_applied: bool = Field(
         default=False,

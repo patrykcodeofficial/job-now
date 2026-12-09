@@ -12,7 +12,7 @@ class Salary(Model):
     """One salary range for one contract type."""
 
     contract_type: str | None
-    period: str | None = Field(description="hour / month / year")
+    period: str | None = Field(description="hour / day / month / year")
     currency: str | None
     min: Amount | None
     max: Amount | None

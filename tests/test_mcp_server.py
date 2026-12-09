@@ -193,7 +193,12 @@ async def test_mcp_app_resource_and_tool_meta(store: OfferStore, logs: list[str]
         app_res = next((r for r in listed.resources if r.uri == OFFERS_APP_URI), None)
         assert app_res is not None
         assert app_res.mime_type == OFFERS_APP_MIME_TYPE
-        assert app_res.meta == {"ui": {"prefersBorder": False}}
+        assert app_res.meta == {
+            "ui": {
+                "prefersBorder": False,
+                "csp": {"connectDomains": [], "resourceDomains": []},
+            }
+        }
 
         read = await client.read_resource(OFFERS_APP_URI)
         assert len(read.contents) == 1

@@ -20,11 +20,16 @@ class HttpError(Exception):
         """From the Retry-After header, when the server sends it (seconds only; HTTP dates are ignored)."""
 
 
+MAX_RETRY_AFTER_MS = 300_000.0
+
+
 def parse_retry_after(header: str | None) -> float | None:
-    if not header:
+    if not header or not header.strip():
         return None
-    seconds = js_number_from_text(header)
-    return seconds * 1000 if math.isfinite(seconds) else None
+    seconds = js_number_from_text(header.strip())
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return min(seconds * 1000, MAX_RETRY_AFTER_MS)
 
 
 def create_http_client(user_agent: str, timeout_ms: int) -> httpx.AsyncClient:
